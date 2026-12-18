@@ -402,8 +402,8 @@ describe('TechySheikhpura Backend API & SQLite Integration', () => {
     }>('/api/admin/db/stats', { headers: bearerHeaders });
     assert.equal(dbStats.status, 200);
     assert.equal(dbStats.data.dbStats.integrityCheck, 'ok');
-    assert.equal(dbStats.data.dbStats.schemaVersion, 9);
-    assert.equal(Object.keys(dbStats.data.dbStats.tableCounts).length, 18);
+    assert.equal(dbStats.data.dbStats.schemaVersion, 10);
+    assert.equal(Object.keys(dbStats.data.dbStats.tableCounts).length, 19);
 
     const optimizeRes = await apiJson<{ ok: boolean }>('/api/admin/db/optimize', {
       method: 'POST',
@@ -642,5 +642,104 @@ describe('TechySheikhpura Backend API & SQLite Integration', () => {
     );
     assert.equal(deleteRes.status, 200);
     assert.equal(deleteRes.data.deleted, true);
+  });
+
+  it('enforces Migration 10 schema upgrades, normalized team_members, FTS5 search, and diagnostics', async () => {
+    resetAllRateLimiters();
+
+    // 1. FTS5 prefix search on events
+    const ftsRes = await apiJson<{ events: { id: string; title: string }[] }>('/api/events?q=hack');
+    assert.equal(ftsRes.status, 200);
+    assert.ok(ftsRes.data.events.some((e) => e.id === 'hackarena'));
+
+    // 2. Duplicate roll inside the same squad -> 400
+    const intraDup = await apiJson<{ error: string }>('/api/team-registrations', {
+      method: 'POST',
+      body: JSON.stringify({
+        teamName: 'Self Dup Squad',
+        eventId: 'track-o-bot',
+        leaderName: 'Ravi Verma',
+        leaderRoll: '24105147091',
+        leaderEmail: 'ravi.dup@gecsheikhpura.ac.in',
+        leaderPhone: '9876543288',
+        branch: 'ECE',
+        year: '2nd Year',
+        members: [{ name: 'Ravi Clone', rollNo: '24105147091', branch: 'ECE' }],
+      }),
+    });
+    assert.equal(intraDup.status, 400);
+    assert.match(intraDup.data.error, /Duplicate roll number/i);
+
+    // 3. Cross-squad duplicate member roll via normalized team_members -> 409
+    const squadA = await apiJson<{ teamRegistration: { teamId: string } }>('/api/team-registrations', {
+      method: 'POST',
+      body: JSON.stringify({
+        teamName: 'Alpha Robots',
+        eventId: 'track-o-bot',
+        leaderName: 'Kiran Rao',
+        leaderRoll: '24105147101',
+        leaderEmail: 'kiran@gecsheikhpura.ac.in',
+        leaderPhone: '9876543277',
+        branch: 'ECE',
+        year: '2nd Year',
+        members: [{ name: 'Shared Member', rollNo: '24105147102', branch: 'EE' }],
+      }),
+    });
+    assert.equal(squadA.status, 201);
+
+    const squadB = await apiJson<{ error: string; existingTeamId: string }>('/api/team-registrations', {
+      method: 'POST',
+      body: JSON.stringify({
+        teamName: 'Beta Robots',
+        eventId: 'track-o-bot',
+        leaderName: 'Nitin Kumar',
+        leaderRoll: '24105147103',
+        leaderEmail: 'nitin@gecsheikhpura.ac.in',
+        leaderPhone: '9876543276',
+        branch: 'EE',
+        year: '2nd Year',
+        members: [{ name: 'Shared Member Again', rollNo: '24105147102', branch: 'EE' }],
+      }),
+    });
+    assert.equal(squadB.status, 409);
+    assert.equal(squadB.data.existingTeamId, squadA.data.teamRegistration.teamId);
+
+    // 4. Diagnostics report v10, 0 FK violations, team_members count, indexes, views, triggers
+    const dbHealth = await apiJson<{
+      diagnostics: {
+        schemaVersion: number;
+        foreignKeyViolations: number;
+        indexCount: number;
+        viewCount: number;
+        triggerCount: number;
+        tableCounts: Record<string, number>;
+      };
+    }>('/api/health/db');
+    assert.equal(dbHealth.status, 200);
+    assert.equal(dbHealth.data.diagnostics.schemaVersion, 10);
+    assert.equal(dbHealth.data.diagnostics.foreignKeyViolations, 0);
+    assert.ok(dbHealth.data.diagnostics.tableCounts.team_members >= 2);
+    assert.ok(dbHealth.data.diagnostics.indexCount >= 20);
+    assert.ok(dbHealth.data.diagnostics.viewCount >= 6);
+    assert.ok(dbHealth.data.diagnostics.triggerCount >= 8);
+
+    // 5. Optimize endpoint runs ANALYZE + PRAGMA optimize + WAL checkpoint
+    const authRes = await apiJson<{ token: string }>('/api/admin/auth', {
+      method: 'POST',
+      body: JSON.stringify({ pin: 'TESTPIN99' }),
+    });
+    assert.equal(authRes.status, 200);
+    const optRes = await apiJson<{ ok: boolean; result: { message: string } }>('/api/admin/db/optimize', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authRes.data.token}` },
+    });
+    assert.equal(optRes.status, 200);
+    assert.match(optRes.data.result.message, /analyzed/i);
+
+    // Cleanup squadA cascades to team_members automatically
+    await apiJson(`/api/admin/teams/${squadA.data.teamRegistration.teamId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${authRes.data.token}` },
+    });
   });
 });

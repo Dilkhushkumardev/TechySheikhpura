@@ -230,7 +230,10 @@ export async function handlePublicRoutes(
         });
         return true;
       }
-      if (error instanceof Error && error.message.startsWith('Unknown ')) {
+      if (
+        error instanceof Error &&
+        (error.message.startsWith('Unknown ') || error.message.startsWith('Duplicate roll number '))
+      ) {
         throw new HttpError(400, error.message);
       }
       throw error;
@@ -342,7 +345,10 @@ export async function handlePublicRoutes(
         });
         return true;
       }
-      if (error instanceof Error && error.message.startsWith('Unknown ')) {
+      if (
+        error instanceof Error &&
+        (error.message.startsWith('Unknown ') || error.message.startsWith('Duplicate roll number '))
+      ) {
         throw new HttpError(400, error.message);
       }
       throw error;

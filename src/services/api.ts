@@ -71,13 +71,19 @@ export interface EventResultRecord {
 
 export interface DatabaseDiagnostics {
   dbPath: string;
+  sqliteVersion?: string;
   journalMode: string;
   foreignKeys: boolean;
   integrityCheck: string;
+  foreignKeyViolations?: number;
   schemaVersion: number;
   pageSize: number;
   pageCount: number;
   estimatedBytes: number;
+  walSizeBytes?: number;
+  indexCount?: number;
+  viewCount?: number;
+  triggerCount?: number;
   tableCounts: Record<string, number>;
 }
 

@@ -190,13 +190,19 @@ export interface EventResultRecord {
 
 export interface DatabaseDiagnostics {
   dbPath: string;
+  sqliteVersion: string;
   journalMode: string;
   foreignKeys: boolean;
   integrityCheck: string;
+  foreignKeyViolations: number;
   schemaVersion: number;
   pageSize: number;
   pageCount: number;
   estimatedBytes: number;
+  walSizeBytes: number;
+  indexCount: number;
+  viewCount: number;
+  triggerCount: number;
   tableCounts: Record<string, number>;
 }
 
@@ -421,12 +427,12 @@ function seedFestData(db: DatabaseSync): void {
     const activityCount = asNumber((db.prepare('SELECT COUNT(*) AS count FROM activity_feed').get() as SqlRow | undefined)?.count);
     if (activityCount === 0) {
       const initialFeed = [
-        { name: 'Aman Kumar', branch: 'CSE 3rd Yr', action: 'booked All-Events Pass (₹149)', time: '2m ago' },
+        { name: 'Team CyberKnights', branch: 'CSE 3rd Yr', action: 'claimed All-Events Student Pass (Free)', time: '2m ago' },
         { name: 'Team CyberKnights', branch: 'CSE 2nd Yr', action: 'registered for HackArena (24H)', time: '4m ago' },
         { name: 'Rohan Patel', branch: 'Mechanical', action: 'registered for AeroStrike Drone Derby', time: '7m ago' },
         { name: 'Priya Sharma', branch: 'EE 3rd Yr', action: 'registered for Track-O-Bot', time: '11m ago' },
-        { name: 'Squad AlphaX', branch: 'Civil & CSE', action: 'booked BGMI Esports Battle (₹29)', time: '15m ago' },
-        { name: 'Vikash Gupta', branch: 'ECE 4th Yr', action: 'booked VIP All-Access Pass (₹199)', time: '18m ago' },
+        { name: 'Squad AlphaX', branch: 'Civil & CSE', action: 'claimed E-Sports Squad Pass (BGMI Free)', time: '15m ago' },
+        { name: 'Vikash Gupta', branch: 'ECE 4th Yr', action: 'claimed Squad Leader & Innovator Pass (Free)', time: '18m ago' },
       ];
       const insertActivity = db.prepare(
         'INSERT INTO activity_feed (actor_name, branch, action_text, time_label) VALUES (?, ?, ?, ?)'
@@ -541,8 +547,59 @@ function seedFestData(db: DatabaseSync): void {
         '4-man squad ready for Erangel Qualifier',
         1
       );
+      syncTeamMembersRows(db, 'TS26-TEAM-101');
+      syncTeamMembersRows(db, 'TS26-TEAM-102');
     }
   });
+}
+
+function syncTeamMembersRows(db: DatabaseSync, teamId: string): void {
+  const row = db
+    .prepare('SELECT team_id, leader_name, leader_roll, leader_phone, branch, members_json FROM team_registrations WHERE team_id = ?')
+    .get(teamId) as SqlRow | undefined;
+  if (!row) return;
+
+  db.prepare('DELETE FROM team_members WHERE team_id = ?').run(teamId);
+  const insertMember = db.prepare(`
+    INSERT OR IGNORE INTO team_members (team_id, member_name, roll_no, branch, phone, is_leader, sort_order)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  const leaderBranch = asString(row.branch);
+  insertMember.run(
+    teamId,
+    asString(row.leader_name),
+    asString(row.leader_roll).trim().toUpperCase(),
+    leaderBranch,
+    asNullableString(row.leader_phone),
+    1,
+    0
+  );
+
+  try {
+    const parsed: unknown = JSON.parse(asString(row.members_json, '[]'));
+    if (Array.isArray(parsed)) {
+      parsed.forEach((raw, idx) => {
+        if (!raw || typeof raw !== 'object') return;
+        const m = raw as Record<string, unknown>;
+        const name = typeof m.name === 'string' ? m.name.trim() : '';
+        const rollNo = typeof m.rollNo === 'string' ? m.rollNo.trim().toUpperCase() : '';
+        if (!name || !rollNo) return;
+        const branch = typeof m.branch === 'string' && m.branch.trim() ? m.branch.trim() : leaderBranch;
+        const phone = typeof m.phone === 'string' && m.phone.trim() ? m.phone.trim() : null;
+        insertMember.run(teamId, name, rollNo, branch, phone, 0, idx + 1);
+      });
+    }
+  } catch {
+    // Keep leader row even if legacy JSON is malformed
+  }
+}
+
+function ensureColumn(db: DatabaseSync, table: string, column: string, definition: string): void {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as SqlRow[];
+  if (!cols.some((c) => asString(c.name) === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
+  }
 }
 
 function runMigrations(db: DatabaseSync): void {
@@ -775,6 +832,130 @@ function runMigrations(db: DatabaseSync): void {
       'Added linkedin columns, optimized WAL pragmas, updated free pass tiers, and added team composite indexes'
     );
   }
+
+  const hasV10 = asNumber(
+    (db.prepare('SELECT COUNT(*) AS c FROM schema_migrations WHERE version = 10').get() as SqlRow | undefined)?.c
+  );
+  if (hasV10 === 0) {
+    withTransaction(db, () => {
+      // 1. Add updated_at audit columns to mutable tables
+      for (const table of ['events', 'passes', 'registrations', 'team_registrations', 'inquiries'] as const) {
+        ensureColumn(db, table, 'updated_at', 'TEXT');
+        db.exec(`UPDATE ${table} SET updated_at = datetime('now') WHERE updated_at IS NULL;`);
+      }
+
+      // 2. Auto-touch triggers for updated_at
+      for (const [table, pk] of [
+        ['events', 'id'],
+        ['passes', 'id'],
+        ['registrations', 'reg_id'],
+        ['team_registrations', 'team_id'],
+        ['inquiries', 'id'],
+      ] as const) {
+        db.exec(`
+          CREATE TRIGGER IF NOT EXISTS trg_${table}_touch
+          AFTER UPDATE ON ${table}
+          FOR EACH ROW
+          WHEN NEW.updated_at IS OLD.updated_at OR NEW.updated_at IS NULL
+          BEGIN
+            UPDATE ${table} SET updated_at = datetime('now') WHERE ${pk} = NEW.${pk};
+          END;
+        `);
+      }
+
+      // 3. Backfill normalized team_members table from team_registrations
+      const teams = db.prepare('SELECT team_id FROM team_registrations').all() as SqlRow[];
+      for (const t of teams) {
+        syncTeamMembersRows(db, asString(t.team_id));
+      }
+
+      // 4. Rebuild FTS5 search index for existing events
+      db.exec('DELETE FROM events_fts;');
+      db.exec(`
+        INSERT INTO events_fts (event_id, title, tagline, category, description, venue)
+        SELECT id, title, tagline, category, description, venue FROM events;
+      `);
+
+      // 5. Upgrade views to include exact participant counts & daily trend analytics
+      db.exec(`
+        DROP VIEW IF EXISTS v_event_overview;
+        DROP VIEW IF EXISTS v_team_roster_summary;
+        DROP VIEW IF EXISTS v_daily_registration_trend;
+
+        CREATE VIEW v_team_roster_summary AS
+        SELECT
+          e.id AS event_id,
+          e.title AS event_title,
+          COUNT(DISTINCT CASE WHEN t.status != 'cancelled' THEN t.team_id END) AS total_squads,
+          COALESCE(COUNT(DISTINCT CASE WHEN t.status = 'confirmed' THEN t.team_id END), 0) AS confirmed_squads,
+          COALESCE(COUNT(DISTINCT CASE WHEN t.checked_in = 1 AND t.status != 'cancelled' THEN t.team_id END), 0) AS checked_in_squads,
+          COALESCE(COUNT(CASE WHEN t.status != 'cancelled' THEN tm.id END), 0) AS total_participants
+        FROM events e
+        LEFT JOIN team_registrations t ON t.event_id = e.id
+        LEFT JOIN team_members tm ON tm.team_id = t.team_id
+        GROUP BY e.id, e.title, e.sort_order
+        ORDER BY e.sort_order ASC;
+
+        CREATE VIEW v_event_overview AS
+        SELECT
+          e.id AS event_id,
+          e.title AS event_title,
+          e.category AS category,
+          e.featured AS featured,
+          COALESCE(er.total_registrations, 0) AS solo_bookings,
+          COALESCE(tr.total_squads, 0) AS active_squads,
+          COALESCE(tr.total_participants, 0) AS squad_participants,
+          COALESCE(tr.checked_in_squads, 0) AS checked_in_squads,
+          (SELECT COUNT(*) FROM event_results res WHERE res.event_id = e.id) AS results_count
+        FROM events e
+        LEFT JOIN v_event_registration_summary er ON er.event_id = e.id
+        LEFT JOIN v_team_roster_summary tr ON tr.event_id = e.id
+        ORDER BY e.sort_order ASC;
+
+        CREATE VIEW v_daily_registration_trend AS
+        SELECT
+          day,
+          SUM(pass_count) AS pass_bookings,
+          SUM(team_count) AS team_signups
+        FROM (
+          SELECT date(created_at) AS day, COUNT(*) AS pass_count, 0 AS team_count
+          FROM registrations
+          GROUP BY date(created_at)
+          UNION ALL
+          SELECT date(created_at) AS day, 0 AS pass_count, COUNT(*) AS team_count
+          FROM team_registrations
+          WHERE status != 'cancelled'
+          GROUP BY date(created_at)
+        )
+        GROUP BY day
+        ORDER BY day DESC;
+      `);
+
+      // 6. Clean up legacy paid-pass wording in existing seed records
+      db.prepare(`
+        UPDATE announcements
+        SET message = 'All-Events Tech Passes and Esports Squad Slots are 100% Free (₹0) with instant HMAC-sealed QR verification.'
+        WHERE message LIKE '%₹149%' OR message LIKE '%₹29%'
+      `).run();
+
+      db.prepare(`
+        UPDATE faqs
+        SET answer = 'All passes and team registrations are 100% FREE (₹0). Register through Team Register or Fest Passes on this portal to get your instant digital QR pass.'
+        WHERE answer LIKE '%purchase%' AND (answer LIKE '%₹149%' OR answer LIKE '%₹29%')
+      `).run();
+
+      db.prepare(`
+        UPDATE activity_feed
+        SET action_text = REPLACE(REPLACE(REPLACE(action_text, 'booked All-Events Pass (₹149)', 'claimed All-Events Student Pass (Free)'), 'booked BGMI Esports Battle (₹29)', 'claimed E-Sports Squad Pass (BGMI Free)'), 'booked VIP All-Access Pass (₹199)', 'claimed Squad Leader & Innovator Pass (Free)')
+        WHERE action_text LIKE '%₹149%' OR action_text LIKE '%₹29%' OR action_text LIKE '%₹199%'
+      `).run();
+
+      db.prepare('INSERT OR IGNORE INTO schema_migrations (version, description) VALUES (?, ?)').run(
+        10,
+        'Added normalized team_members table, FTS5 events search, unique expression indexes, updated_at triggers, analytics views, and free-pass seed sync'
+      );
+    });
+  }
 }
 
 export function initDatabase(customPath?: string): DatabaseSync {
@@ -796,6 +977,8 @@ export function initDatabase(customPath?: string): DatabaseSync {
   db.exec('PRAGMA synchronous = NORMAL;');
   db.exec('PRAGMA busy_timeout = 5000;');
   db.exec('PRAGMA foreign_keys = ON;');
+  db.exec('PRAGMA trusted_schema = OFF;');
+  db.exec('PRAGMA wal_autocheckpoint = 1000;');
   db.exec('PRAGMA temp_store = MEMORY;');
   db.exec('PRAGMA cache_size = -64000;');
   db.exec('PRAGMA mmap_size = 268435456;');
@@ -812,6 +995,11 @@ export function initDatabase(customPath?: string): DatabaseSync {
 
 export function closeDatabase(): void {
   if (dbInstance) {
+    try {
+      dbInstance.exec('PRAGMA optimize;');
+    } catch {
+      // Ignore optimize errors during shutdown
+    }
     try {
       dbInstance.close();
     } catch {
@@ -931,18 +1119,59 @@ export function listEvents(filters?: { category?: string; q?: string }): FestEve
   const params: string[] = [];
 
   if (filters?.category && filters.category !== 'All') {
-    clauses.push('category = ?');
+    clauses.push('e.category = ?');
     params.push(filters.category);
   }
 
+  let joinFts = false;
   if (filters?.q && filters.q.trim() !== '') {
-    const pattern = `%${filters.q.trim().toLowerCase()}%`;
-    clauses.push('(LOWER(title) LIKE ? OR LOWER(tagline) LIKE ? OR LOWER(description) LIKE ? OR LOWER(venue) LIKE ?)');
-    params.push(pattern, pattern, pattern, pattern);
+    const rawQuery = filters.q.trim();
+    const tokens = rawQuery
+      .split(/\s+/)
+      .map((t) => t.replace(/[^a-zA-Z0-9]/g, ''))
+      .filter((t) => t.length >= 2);
+
+    if (tokens.length > 0 && tokens.join('').length === rawQuery.replace(/[\s-]/g, '').length) {
+      // Use FTS5 prefix search for word/alphanumeric queries
+      joinFts = true;
+      const ftsMatch = tokens.map((t) => `"${t}"*`).join(' AND ');
+      clauses.push('events_fts MATCH ?');
+      params.push(ftsMatch);
+    } else {
+      const pattern = `%${rawQuery.toLowerCase()}%`;
+      clauses.push('(LOWER(e.title) LIKE ? OR LOWER(e.tagline) LIKE ? OR LOWER(e.description) LIKE ? OR LOWER(e.venue) LIKE ?)');
+      params.push(pattern, pattern, pattern, pattern);
+    }
   }
 
+  const fromSql = joinFts
+    ? 'FROM events e JOIN events_fts ON events_fts.event_id = e.id'
+    : 'FROM events e';
   const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
-  const rows = db.prepare(`SELECT * FROM events ${whereSql} ORDER BY sort_order ASC, created_at ASC`).all(...params) as SqlRow[];
+  const orderSql = joinFts
+    ? 'ORDER BY bm25(events_fts), e.sort_order ASC'
+    : 'ORDER BY e.sort_order ASC, e.created_at ASC';
+
+  let rows: SqlRow[];
+  try {
+    rows = db.prepare(`SELECT e.* ${fromSql} ${whereSql} ${orderSql}`).all(...params) as SqlRow[];
+  } catch {
+    // Graceful LIKE fallback if FTS query syntax is rejected
+    const fallbackPattern = `%${(filters?.q ?? '').trim().toLowerCase()}%`;
+    const fbClauses: string[] = [];
+    const fbParams: string[] = [];
+    if (filters?.category && filters.category !== 'All') {
+      fbClauses.push('category = ?');
+      fbParams.push(filters.category);
+    }
+    if (fallbackPattern !== '%%') {
+      fbClauses.push('(LOWER(title) LIKE ? OR LOWER(tagline) LIKE ? OR LOWER(description) LIKE ? OR LOWER(venue) LIKE ?)');
+      fbParams.push(fallbackPattern, fallbackPattern, fallbackPattern, fallbackPattern);
+    }
+    const fbWhere = fbClauses.length > 0 ? `WHERE ${fbClauses.join(' AND ')}` : '';
+    rows = db.prepare(`SELECT * FROM events ${fbWhere} ORDER BY sort_order ASC, created_at ASC`).all(...fbParams) as SqlRow[];
+  }
+
   return hydrateEventRows(db, rows);
 }
 
@@ -1374,7 +1603,9 @@ export function createRegistration(input: CreateRegistrationInput): Registration
       : input.branch;
     const actionText = eventTitle
       ? `registered for ${eventTitle} (${passName})`
-      : `booked ${passName} (₹${price})`;
+      : price > 0
+        ? `booked ${passName} (₹${price})`
+        : `claimed free ${passName}`;
 
     db.prepare(
       'INSERT INTO activity_feed (actor_name, branch, action_text, time_label) VALUES (?, ?, ?, ?)'
@@ -1611,75 +1842,122 @@ export function createTeamRegistration(input: CreateTeamRegistrationInput): Team
   const cleanRoll = input.leaderRoll.trim().toUpperCase();
   const cleanEmail = input.leaderEmail.trim().toLowerCase();
 
-  const existing = db.prepare(`
-    SELECT team_id, team_name, leader_roll
-    FROM team_registrations
-    WHERE event_id = ? AND (UPPER(leader_roll) = ? OR LOWER(team_name) = ?)
-  `).get(input.eventId, cleanRoll, cleanTeamName.toLowerCase()) as SqlRow | undefined;
+  // Deduplicate members within the same squad (and never duplicate the leader)
+  const seenRolls = new Set<string>([cleanRoll]);
+  const sanitizedMembers: TeamMember[] = [];
+  for (const m of input.members) {
+    const mName = m.name.trim();
+    const mRoll = m.rollNo.trim().toUpperCase();
+    if (!mName || !mRoll) continue;
+    if (seenRolls.has(mRoll)) {
+      throw new Error(`Duplicate roll number '${mRoll}' within the same team roster.`);
+    }
+    seenRolls.add(mRoll);
+    sanitizedMembers.push({
+      name: mName,
+      rollNo: mRoll,
+      branch: (m.branch || input.branch).trim(),
+      phone: m.phone ? m.phone.trim() : undefined,
+    });
+  }
 
-  if (existing) {
-    const existingId = asString(existing.team_id);
-    throw new DuplicateTeamRegistrationError(
-      existingId,
-      `Team '${cleanTeamName}' or Leader Roll '${cleanRoll}' is already registered for ${eventTitle} (Team ID: ${existingId}).`
+  return withTransaction(db, () => {
+    const existing = db.prepare(`
+      SELECT team_id, team_name, leader_roll
+      FROM team_registrations
+      WHERE event_id = ?
+        AND status != 'cancelled'
+        AND (UPPER(leader_roll) = ? OR LOWER(team_name) = ?)
+      LIMIT 1
+    `).get(input.eventId, cleanRoll, cleanTeamName.toLowerCase()) as SqlRow | undefined;
+
+    if (existing) {
+      const existingId = asString(existing.team_id);
+      throw new DuplicateTeamRegistrationError(
+        existingId,
+        `Team '${cleanTeamName}' or Leader Roll '${cleanRoll}' is already registered for ${eventTitle} (Team ID: ${existingId}).`
+      );
+    }
+
+    // Check normalized team_members table so no student joins two active squads in the same event
+    const checkMemberConflict = db.prepare(`
+      SELECT tm.team_id, tm.roll_no, tr.team_name
+      FROM team_members tm
+      JOIN team_registrations tr ON tr.team_id = tm.team_id
+      WHERE tr.event_id = ?
+        AND tr.status != 'cancelled'
+        AND UPPER(tm.roll_no) = ?
+      LIMIT 1
+    `);
+    for (const roll of seenRolls) {
+      const conflict = checkMemberConflict.get(input.eventId, roll) as SqlRow | undefined;
+      if (conflict) {
+        const conflictId = asString(conflict.team_id);
+        const conflictTeam = asString(conflict.team_name);
+        throw new DuplicateTeamRegistrationError(
+          conflictId,
+          `Student roll '${roll}' is already registered in squad '${conflictTeam}' for ${eventTitle} (Team ID: ${conflictId}).`
+        );
+      }
+    }
+
+    let teamId = '';
+    const checkId = db.prepare('SELECT 1 FROM team_registrations WHERE team_id = ?');
+    for (let attempt = 0; attempt < 15; attempt++) {
+      const candidate = `TS26-TEAM-${randomInt(10000, 99999)}`;
+      if (!checkId.get(candidate)) {
+        teamId = candidate;
+        break;
+      }
+    }
+    if (!teamId) {
+      throw new Error('Could not allocate unique team registration ID');
+    }
+
+    db.prepare(`
+      INSERT INTO team_registrations (
+        team_id, team_name, event_id, event_title, leader_name, leader_roll, leader_email, leader_phone,
+        branch, year, members_json, project_title, notes, status, checked_in
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', 0)
+    `).run(
+      teamId,
+      cleanTeamName,
+      input.eventId,
+      eventTitle,
+      input.leaderName.trim(),
+      cleanRoll,
+      cleanEmail,
+      input.leaderPhone.trim(),
+      input.branch.trim(),
+      input.year.trim(),
+      JSON.stringify(sanitizedMembers),
+      input.projectTitle?.trim() || null,
+      input.notes?.trim() || null
     );
-  }
 
-  let teamId = `TS26-TEAM-${randomInt(10000, 99999)}`;
-  while (db.prepare('SELECT team_id FROM team_registrations WHERE team_id = ?').get(teamId)) {
-    teamId = `TS26-TEAM-${randomInt(10000, 99999)}`;
-  }
+    syncTeamMembersRows(db, teamId);
 
-  const sanitizedMembers = input.members.map((m) => ({
-    name: m.name.trim(),
-    rollNo: m.rollNo.trim().toUpperCase(),
-    branch: (m.branch || input.branch).trim(),
-    phone: m.phone ? m.phone.trim() : undefined,
-  }));
-
-  db.prepare(`
-    INSERT INTO team_registrations (
-      team_id, team_name, event_id, event_title, leader_name, leader_roll, leader_email, leader_phone,
-      branch, year, members_json, project_title, notes, status, checked_in
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', 0)
-  `).run(
-    teamId,
-    cleanTeamName,
-    input.eventId,
-    eventTitle,
-    input.leaderName.trim(),
-    cleanRoll,
-    cleanEmail,
-    input.leaderPhone.trim(),
-    input.branch.trim(),
-    input.year.trim(),
-    JSON.stringify(sanitizedMembers),
-    input.projectTitle?.trim() || null,
-    input.notes?.trim() || null
-  );
-
-  try {
     const shortBranch = input.branch.includes('(') ? input.branch.replace(/.*?\((.*?)\).*/, '$1') : input.branch;
     db.prepare(`
       INSERT INTO activity_feed (actor_name, branch, action_text, time_label)
       VALUES (?, ?, ?, 'Just now')
     `).run(cleanTeamName, `${shortBranch} ${input.year.split(' ')[0]}`, `registered team for ${eventTitle}`);
-  } catch {
-    // Ignore feed logging error
-  }
 
-  recordAuditLog(
-    'CREATE_TEAM_REGISTRATION',
-    'team_registration',
-    teamId,
-    `Team '${cleanTeamName}' (${sanitizedMembers.length + 1} members) registered for ${eventTitle} by ${cleanRoll}`
-  );
+    db.prepare(
+      'INSERT INTO audit_logs (action, target_type, target_id, details) VALUES (?, ?, ?, ?)'
+    ).run(
+      'CREATE_TEAM_REGISTRATION',
+      'team_registration',
+      teamId,
+      `Team '${cleanTeamName}' (${sanitizedMembers.length + 1} members) registered for ${eventTitle} by ${cleanRoll}`
+    );
 
-  const created = getTeamRegistrationById(teamId);
-  if (!created) {
-    throw new Error('Failed to retrieve newly created team registration');
-  }
-  return created;
+    const createdRow = db.prepare('SELECT * FROM team_registrations WHERE team_id = ?').get(teamId) as SqlRow | undefined;
+    if (!createdRow) {
+      throw new Error('Failed to retrieve newly created team registration');
+    }
+    return mapTeamRegistrationRow(createdRow);
+  });
 }
 
 export function listTeamRegistrations(options: { eventId?: string; q?: string } = {}): TeamRegistrationRecord[] {
@@ -1928,10 +2206,22 @@ export function createOrganizer(input: OrganizerMember): OrganizerMember {
   return { ...input };
 }
 
-export function optimizeDatabase(): { changes: number; message: string } {
+export function optimizeDatabase(): { changes: number; message: string; walCheckpointed?: number } {
   const db = getDb();
+  db.exec('ANALYZE;');
   db.exec('PRAGMA optimize;');
-  return { changes: 1, message: 'SQLite database stats analyzed and index trees optimized successfully' };
+  let walCheckpointed = 0;
+  try {
+    const walRow = db.prepare('PRAGMA wal_checkpoint(PASSIVE);').get() as SqlRow | undefined;
+    walCheckpointed = asNumber(walRow?.checkpointed);
+  } catch {
+    // In-memory databases do not maintain a WAL file
+  }
+  return {
+    changes: 1,
+    walCheckpointed,
+    message: 'SQLite statistics analyzed, index trees optimized, and WAL checkpoint executed successfully',
+  };
 }
 
 export function deleteOrganizer(id: string): boolean {
@@ -2077,11 +2367,14 @@ const ALL_TABLES = [
   'announcements',
   'event_results',
   'team_registrations',
+  'team_members',
 ] as const;
 
 export function getDatabaseDiagnostics(): DatabaseDiagnostics {
   const db = getDb();
+  const versionStrRow = db.prepare('SELECT sqlite_version() AS v').get() as SqlRow | undefined;
   const integrityRow = db.prepare('PRAGMA integrity_check').get() as SqlRow | undefined;
+  const fkViolations = db.prepare('PRAGMA foreign_key_check').all() as SqlRow[];
   const journalRow = db.prepare('PRAGMA journal_mode').get() as SqlRow | undefined;
   const fkRow = db.prepare('PRAGMA foreign_keys').get() as SqlRow | undefined;
   const pageSizeRow = db.prepare('PRAGMA page_size').get() as SqlRow | undefined;
@@ -2089,6 +2382,13 @@ export function getDatabaseDiagnostics(): DatabaseDiagnostics {
   const versionRow = db
     .prepare('SELECT COALESCE(MAX(version), 0) AS v FROM schema_migrations')
     .get() as SqlRow | undefined;
+  const schemaCounts = db.prepare(`
+    SELECT
+      SUM(CASE WHEN type = 'index' THEN 1 ELSE 0 END) AS index_count,
+      SUM(CASE WHEN type = 'view' THEN 1 ELSE 0 END) AS view_count,
+      SUM(CASE WHEN type = 'trigger' THEN 1 ELSE 0 END) AS trigger_count
+    FROM sqlite_master
+  `).get() as SqlRow | undefined;
 
   const tableCounts: Record<string, number> = {};
   for (const table of ALL_TABLES) {
@@ -2096,18 +2396,32 @@ export function getDatabaseDiagnostics(): DatabaseDiagnostics {
     tableCounts[table] = asNumber(countRow?.c);
   }
 
+  let walSizeBytes = 0;
+  if (activeDbPath !== ':memory:') {
+    const walFile = `${activeDbPath}-wal`;
+    if (fs.existsSync(walFile)) {
+      walSizeBytes = fs.statSync(walFile).size;
+    }
+  }
+
   const pageSize = asNumber(pageSizeRow?.page_size, 4096);
   const pageCount = asNumber(pageCountRow?.page_count, 0);
 
   return {
     dbPath: activeDbPath,
+    sqliteVersion: asString(versionStrRow?.v, 'unknown'),
     journalMode: asString(journalRow?.journal_mode, 'wal'),
     foreignKeys: asNumber(fkRow?.foreign_keys) === 1,
     integrityCheck: asString(integrityRow?.integrity_check, 'ok'),
+    foreignKeyViolations: fkViolations.length,
     schemaVersion: asNumber(versionRow?.v),
     pageSize,
     pageCount,
     estimatedBytes: pageSize * pageCount,
+    walSizeBytes,
+    indexCount: asNumber(schemaCounts?.index_count),
+    viewCount: asNumber(schemaCounts?.view_count),
+    triggerCount: asNumber(schemaCounts?.trigger_count),
     tableCounts,
   };
 }
