@@ -450,6 +450,7 @@ npm start        # Unified production HTTP server serving API + compiled dist/ S
 <div align="left">
 
 **Automated Integration Test Coverage (`server/tests/api.test.ts` — `4 / 4` Passing):**
+
 - Seeds the 17-table SQLite catalog and verifies security headers on `GET /api/health` and `GET /api/fest`.
 - Books a delegate pass atomically, enforces duplicate registration protection, and verifies the HMAC-signed pass on `/api/registrations/verify`.
 - Validates student helpdesk inquiry payloads and stores support tickets in SQLite (`POST /api/inquiries`).
