@@ -159,24 +159,24 @@
 
 ## Passes and Events
 
-<p>Subsidized student delegate passes unlock access across campus engineering challenges, hackathons, robotics arenas, and esports tournaments.</p>
+<p><strong>100% Free Student Entry:</strong> Zero pass fees or payment required across campus engineering challenges, hackathons, robotics arenas, and esports tournaments.</p>
 
 <table width="100%">
   <tr>
     <td width="33.3%" align="center" valign="top">
-      <h3>🎮 E-Sports Pass</h3>
-      <h2>₹29 <del><sub>₹79</sub></del></h2>
-      <p><sub>Dedicated custom-room tournament slot for <strong>BGMI Battle Royale</strong> &amp; <strong>Free Fire Clash</strong>, live stream commentary &amp; verified digital QR badge.</sub></p>
+      <h3>⭐ All-Events Student Pass</h3>
+      <h2>FREE <sub>(₹0)</sub></h2>
+      <p><sub>Full access to all <strong>14+ Coding, Robotics, Aero, Startup, Mechanical/Civil &amp; Brain</strong> challenges + scannable QR pass &amp; E-Certificate.</sub></p>
     </td>
     <td width="33.3%" align="center" valign="top">
-      <h3>⭐ All-Events Pass (Popular)</h3>
-      <h2>₹149 <del><sub>₹299</sub></del></h2>
-      <p><sub>Full access to all <strong>Coding, Robotics, Aero, Startup, Mechanical/Civil &amp; Brain</strong> challenges + food coupons &amp; signed digital certificates.</sub></p>
+      <h3>🎮 E-Sports Squad Pass</h3>
+      <h2>FREE <sub>(₹0)</sub></h2>
+      <p><sub>Confirmed custom-room tournament slot for <strong>BGMI Battle Royale</strong> &amp; <strong>Free Fire Clash</strong>, live stream commentary &amp; verified QR badge.</sub></p>
     </td>
     <td width="33.3%" align="center" valign="top">
-      <h3>👑 VIP Innovator Pass</h3>
-      <h2>₹199 <del><sub>₹499</sub></del></h2>
-      <p><sub>Priority entry across all events + <strong>HackArena mentor lounge</strong>, maker hardware toolkit access &amp; commemorative TechySheikhpura merch kit.</sub></p>
+      <h3>🚀 Squad Leader &amp; Innovator Pass</h3>
+      <h2>FREE <sub>(₹0)</sub></h2>
+      <p><sub>Full Fest + Both Esports clearance + <strong>hardware testing benches</strong>, reserved ceremony seating &amp; Incubator mentor feedback.</sub></p>
     </td>
   </tr>
 </table>
@@ -194,20 +194,20 @@
     </tr>
   </thead>
   <tbody>
-    <tr><td align="center">01</td><td><strong>HackArena</strong></td><td align="center">Coding</td><td align="center">Day 1 • 10:30 AM</td><td>Central Computing Center — 24H Team Code Sprint (2–4 members • <code>₹18,000</code>)</td></tr>
-    <tr><td align="center">02</td><td><strong>Track-O-Bot</strong></td><td align="center">Robotics</td><td align="center">Day 1 • 01:30 PM</td><td>Central Robotic Arena — Autonomous Line &amp; Obstacle Bot (1–3 members • <code>₹12,000</code>)</td></tr>
-    <tr><td align="center">03</td><td><strong>AeroStrike</strong></td><td align="center">Aero &amp; Drone</td><td align="center">Day 2 • 11:00 AM</td><td>College Main Sports Grounds — Precision Drone Derby (1–2 pilots • <code>₹10,000</code>)</td></tr>
+    <tr><td align="center">01</td><td><strong>HackArena</strong></td><td align="center">Coding</td><td align="center">Day 1 • 10:30 AM</td><td>Central Computing Center — 24H Team Code Sprint (2–4 members • <code>Free Entry</code>)</td></tr>
+    <tr><td align="center">02</td><td><strong>Track-O-Bot</strong></td><td align="center">Robotics</td><td align="center">Day 1 • 01:30 PM</td><td>Central Robotic Arena — Autonomous Line &amp; Obstacle Bot (1–3 members • <code>Free Entry</code>)</td></tr>
+    <tr><td align="center">03</td><td><strong>AeroStrike</strong></td><td align="center">Aero &amp; Drone</td><td align="center">Day 2 • 11:00 AM</td><td>College Main Sports Grounds — Precision Drone Derby (1–2 pilots • <code>Free Entry</code>)</td></tr>
     <tr><td align="center">04</td><td><strong>Speed Stroke</strong></td><td align="center">Coding</td><td align="center">Day 1 • 03:00 PM</td><td>Lab-3, CSE Department — High-WPM Mechanical Typing &amp; Debugging (Solo)</td></tr>
-    <tr><td align="center">05</td><td><strong>Pro-To-Pitch</strong></td><td align="center">Startup &amp; Pitch</td><td align="center">Day 2 • 10:30 AM</td><td>Smart Seminar Hall — Startup Prototype Investor Pitch (1–3 members)</td></tr>
-    <tr><td align="center">06</td><td><strong>Decode GECS</strong></td><td align="center">Fun &amp; Brain</td><td align="center">Day 2 • 02:00 PM</td><td>Full Campus Quads — Cryptic Cipher &amp; QR Treasure Hunt (2–4 members)</td></tr>
-    <tr><td align="center">07</td><td><strong>MechDash</strong></td><td align="center">Mechanical &amp; Civil</td><td align="center">Day 1 • 11:30 AM</td><td>CAD Simulation Studio — SolidWorks Parametric 3D Modeling Race</td></tr>
-    <tr><td align="center">08</td><td><strong>Nirman (Bridge Crafter)</strong></td><td align="center">Mechanical &amp; Civil</td><td align="center">Day 2 • Morning</td><td>Civil Engineering Block — Popsicle Stick Truss Bridge Load Test</td></tr>
-    <tr><td align="center">09</td><td><strong>BGMI Battle Royale</strong></td><td align="center">Esports</td><td align="center">Day 1 • 04:30 PM</td><td>Open Amphitheater — 25-Squad Erangel Custom Room Bracket (4 players)</td></tr>
-    <tr><td align="center">10</td><td><strong>Free Fire Clash</strong></td><td align="center">Esports</td><td align="center">Day 1–2 • Arena</td><td>Esports Arena — Fast-Paced Squad Bermuda Knockout Bracket (4 players)</td></tr>
-    <tr><td align="center">11</td><td><strong>TriLexicon</strong></td><td align="center">Fun &amp; Brain</td><td align="center">Day 2 • Afternoon</td><td>Seminar Hall B — Rapid-Fire Science, Tech &amp; Engineering Trivia (2 members)</td></tr>
-    <tr><td align="center">12</td><td><strong>Circuitrix</strong></td><td align="center">Robotics</td><td align="center">Day 1 • Afternoon</td><td>Electronics Lab — Analog &amp; Digital Breadboard Circuit Debugging</td></tr>
-    <tr><td align="center">13</td><td><strong>WebCraft Studio</strong></td><td align="center">Coding</td><td align="center">Day 2 • Morning</td><td>Central Computing Center — Responsive UI/UX &amp; Full-Stack Web Sprint</td></tr>
-    <tr><td align="center">14</td><td><strong>TechnoCross</strong></td><td align="center">Fun &amp; Brain</td><td align="center">Day 1 • Afternoon</td><td>Lecture Complex — Engineering Crossword &amp; Rapid Logic Puzzle (Solo)</td></tr>
+    <tr><td align="center">05</td><td><strong>Pro-To-Pitch</strong></td><td align="center">Startup &amp; Pitch</td><td align="center">Day 2 • 10:30 AM</td><td>Main Smart Seminar Hall — Startup Prototype Investor Pitch (1–3 members)</td></tr>
+    <tr><td align="center">06</td><td><strong>Decode GECS</strong></td><td align="center">Fun &amp; Brain</td><td align="center">Day 2 • 02:00 PM</td><td>Admin Block Porch &amp; Campus Quads — Cryptic Cipher &amp; QR Treasure Hunt (2–4 members)</td></tr>
+    <tr><td align="center">07</td><td><strong>MechDash</strong></td><td align="center">Mechanical &amp; Civil</td><td align="center">Day 1 • 11:30 AM</td><td>CAD/CAM Computing Studio — SolidWorks Parametric 3D Modeling Race</td></tr>
+    <tr><td align="center">08</td><td><strong>Nirman (Bridge Crafter)</strong></td><td align="center">Mechanical &amp; Civil</td><td align="center">Day 2 • 11:30 AM</td><td>Civil Concrete Testing Bay — Popsicle Stick Truss Bridge Load Test</td></tr>
+    <tr><td align="center">09</td><td><strong>BGMI Battle Royale</strong></td><td align="center">Esports</td><td align="center">Day 1 • 04:30 PM</td><td>Main Amphitheater — 25-Squad Erangel Custom Room Bracket (4 players)</td></tr>
+    <tr><td align="center">10</td><td><strong>Free Fire Clash</strong></td><td align="center">Esports</td><td align="center">Day 2 • 03:30 PM</td><td>Digital Theater-2 — Fast-Paced Squad Bermuda Knockout Bracket (4 players)</td></tr>
+    <tr><td align="center">11</td><td><strong>TriLexicon</strong></td><td align="center">Fun &amp; Brain</td><td align="center">Day 1 • 02:00 PM</td><td>Seminar Hall-2 — Rapid-Fire Science, Tech &amp; Engineering Trivia (2 members)</td></tr>
+    <tr><td align="center">12</td><td><strong>Circuitrix</strong></td><td align="center">Robotics</td><td align="center">Day 2 • 01:00 PM</td><td>Hardware Electronics Lab, ECE Block — Breadboard Circuit Debugging</td></tr>
+    <tr><td align="center">13</td><td><strong>WebCraft Studio</strong></td><td align="center">Coding</td><td align="center">Day 1 • 01:00 PM</td><td>Lab-2, CSE Department — Responsive UI/UX &amp; Full-Stack Web Sprint</td></tr>
+    <tr><td align="center">14</td><td><strong>TechnoCross</strong></td><td align="center">Fun &amp; Brain</td><td align="center">Day 2 • 12:00 PM</td><td>Academic Hall A-204 — Engineering Crossword &amp; Rapid Logic Puzzle (Solo)</td></tr>
   </tbody>
 </table>
 
@@ -235,13 +235,19 @@
     <tr><td align="center"><strong>Day 1</strong></td><td align="center">09:00 AM – 10:30 AM</td><td><strong>Grand Inauguration Ceremony</strong></td><td align="center">Ceremony</td><td>Main Auditorium, GEC Sheikhpura</td></tr>
     <tr><td align="center"><strong>Day 1</strong></td><td align="center">10:30 AM Onwards</td><td><strong>HackArena: 24-Hour Hackathon Kickoff</strong></td><td align="center">Coding</td><td>Central Computing Center</td></tr>
     <tr><td align="center"><strong>Day 1</strong></td><td align="center">11:30 AM – 01:30 PM</td><td><strong>MechDash: 3D CAD Assembly Race</strong></td><td align="center">Mechanical</td><td>CAD Simulation Studio</td></tr>
+    <tr><td align="center"><strong>Day 1</strong></td><td align="center">01:00 PM – 04:00 PM</td><td><strong>WebCraft Studio: UI/UX &amp; Web Sprint</strong></td><td align="center">Coding</td><td>Lab-2, CSE Department</td></tr>
     <tr><td align="center"><strong>Day 1</strong></td><td align="center">01:30 PM – 04:30 PM</td><td><strong>Track-O-Bot: Autonomous Line Following</strong></td><td align="center">Robotics</td><td>Central Robotics Arena</td></tr>
+    <tr><td align="center"><strong>Day 1</strong></td><td align="center">02:00 PM – 03:30 PM</td><td><strong>TriLexicon: Science &amp; Tech Trivia</strong></td><td align="center">Fun &amp; Brain</td><td>Seminar Hall-2</td></tr>
     <tr><td align="center"><strong>Day 1</strong></td><td align="center">03:00 PM – 05:00 PM</td><td><strong>Speed Stroke: Typing Gladiators</strong></td><td align="center">Coding</td><td>Computer Lab 3</td></tr>
     <tr><td align="center"><strong>Day 1</strong></td><td align="center">04:30 PM – 07:30 PM</td><td><strong>Esports Arena: BGMI Battlegrounds</strong></td><td align="center">Esports</td><td>Open Amphitheater (Big Screen)</td></tr>
     <tr><td align="center"><strong>Day 2</strong></td><td align="center">10:00 AM – 10:30 AM</td><td><strong>HackArena Code Freeze &amp; Submission</strong></td><td align="center">Coding</td><td>Central Computing Center</td></tr>
     <tr><td align="center"><strong>Day 2</strong></td><td align="center">10:30 AM – 01:00 PM</td><td><strong>Pro-To-Pitch: Startup Investor Arena</strong></td><td align="center">Startup</td><td>Smart Seminar Hall</td></tr>
     <tr><td align="center"><strong>Day 2</strong></td><td align="center">11:00 AM – 02:00 PM</td><td><strong>AeroStrike: Drone Obstacle Derby</strong></td><td align="center">Aero</td><td>College Main Grounds</td></tr>
+    <tr><td align="center"><strong>Day 2</strong></td><td align="center">11:30 AM – 02:30 PM</td><td><strong>Nirman: Truss Bridge Load Duel</strong></td><td align="center">Mechanical &amp; Civil</td><td>Civil Concrete Testing Bay</td></tr>
+    <tr><td align="center"><strong>Day 2</strong></td><td align="center">12:00 PM – 01:30 PM</td><td><strong>TechnoCross: Engineering Logic Puzzle</strong></td><td align="center">Fun &amp; Brain</td><td>Academic Hall A-204</td></tr>
+    <tr><td align="center"><strong>Day 2</strong></td><td align="center">01:00 PM – 03:00 PM</td><td><strong>Circuitrix: Breadboard Debugging</strong></td><td align="center">Robotics</td><td>Hardware Electronics Lab, ECE Block</td></tr>
     <tr><td align="center"><strong>Day 2</strong></td><td align="center">02:00 PM – 05:00 PM</td><td><strong>Decode GECS: The Great Treasure Hunt</strong></td><td align="center">Fun</td><td>Admin Block Porch to Campus Quads</td></tr>
+    <tr><td align="center"><strong>Day 2</strong></td><td align="center">03:30 PM – 06:30 PM</td><td><strong>Esports Arena: Free Fire Clash</strong></td><td align="center">Esports</td><td>Digital Theater-2</td></tr>
     <tr><td align="center"><strong>Day 2</strong></td><td align="center">05:30 PM – 07:30 PM</td><td><strong>Grand Valedictory &amp; Prize Distribution</strong></td><td align="center">Ceremony</td><td>Main Auditorium</td></tr>
   </tbody>
 </table>

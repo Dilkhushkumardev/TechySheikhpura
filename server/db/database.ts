@@ -956,6 +956,102 @@ function runMigrations(db: DatabaseSync): void {
       );
     });
   }
+
+  const hasV11 = asNumber(
+    (db.prepare('SELECT COUNT(*) AS c FROM schema_migrations WHERE version = 11').get() as SqlRow | undefined)?.c
+  );
+  if (hasV11 === 0) {
+    withTransaction(db, () => {
+      // Remove legacy dummy phone placeholders from fest_info, organizers, and coordinators
+      db.prepare(`
+        UPDATE fest_info
+        SET phone = '',
+            student_convenor = 'Supriya Singh (Student Convenor)',
+            updated_at = datetime('now')
+        WHERE id = 1 AND (phone = '+91 6341 223010' OR student_convenor = '+91 98765 43210')
+      `).run();
+
+      db.prepare(`
+        UPDATE organizers
+        SET phone = ''
+        WHERE phone IN ('+91 6341 223010', '+91 98765 43210')
+      `).run();
+
+      // Sync updated coordinator desk locations onto existing events
+      const coordInsert = db.prepare(
+        'INSERT INTO event_coordinators (event_id, name, contact, sort_order) VALUES (?, ?, ?, ?)'
+      );
+      for (const ev of FEST_EVENTS) {
+        const hasDummyPhone = asNumber(
+          (db.prepare("SELECT COUNT(*) AS c FROM event_coordinators WHERE event_id = ? AND contact LIKE '+91 98765%'").get(ev.id) as SqlRow | undefined)?.c
+        );
+        if (hasDummyPhone > 0) {
+          db.prepare('DELETE FROM event_coordinators WHERE event_id = ?').run(ev.id);
+          ev.coordinators.forEach((coord, idx) => coordInsert.run(ev.id, coord.name, coord.contact, idx));
+        }
+      }
+
+      // Sync free pass catalog metadata and features if DB has pre-free passes
+      const passRowsExist = asNumber((db.prepare('SELECT COUNT(*) AS c FROM passes').get() as SqlRow | undefined)?.c);
+      if (passRowsExist > 0) {
+        const upsertPass = db.prepare(`
+          UPDATE passes
+          SET name = ?, tagline = ?, price = ?, original_price = ?, is_popular = ?, access_scope = ?
+          WHERE id = ?
+        `);
+        const delPassFeat = db.prepare('DELETE FROM pass_features WHERE pass_id = ?');
+        const insPassFeat = db.prepare('INSERT INTO pass_features (pass_id, feature_text, sort_order) VALUES (?, ?, ?)');
+        for (const pass of FEST_PASSES) {
+          upsertPass.run(
+            pass.name,
+            pass.tagline,
+            pass.price,
+            pass.originalPrice,
+            pass.isPopular ? 1 : 0,
+            pass.accessScope,
+            pass.id
+          );
+          delPassFeat.run(pass.id);
+          pass.features.forEach((f, idx) => insPassFeat.run(pass.id, f, idx));
+        }
+      }
+
+      // Ensure all 16 official schedule slots exist without overwriting custom admin items
+      const schedCount = asNumber((db.prepare('SELECT COUNT(*) AS c FROM schedule_items').get() as SqlRow | undefined)?.c);
+      if (schedCount > 0) {
+        const insertSched = db.prepare(`
+          INSERT OR IGNORE INTO schedule_items (id, day, time, title, category, venue, description, sort_order)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `);
+        FEST_SCHEDULE.forEach((item, index) => {
+          const existsTitle = db.prepare('SELECT 1 FROM schedule_items WHERE title = ? LIMIT 1').get(item.title);
+          if (!existsTitle) {
+            insertSched.run(
+              `${item.day === 'Day 2' ? 'day2' : 'day1'}-sync-${index + 1}`,
+              item.day,
+              item.time,
+              item.title,
+              item.category,
+              item.venue,
+              item.description,
+              index
+            );
+          }
+        });
+        // Update Valedictory prize wording if still old
+        db.prepare(`
+          UPDATE schedule_items
+          SET description = REPLACE(description, '₹10,000 cash prizes', '₹10,000+ cash rewards pool')
+          WHERE title LIKE 'Grand Valedictory%'
+        `).run();
+      }
+
+      db.prepare('INSERT OR IGNORE INTO schema_migrations (version, description) VALUES (?, ?)').run(
+        11,
+        'Synced 100% free pass catalog, removed dummy phone placeholders, and added missing schedule tracks'
+      );
+    });
+  }
 }
 
 export function initDatabase(customPath?: string): DatabaseSync {

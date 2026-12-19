@@ -70,7 +70,7 @@ describe('TechySheikhpura Backend API & SQLite Integration', () => {
     assert.equal(health.data.database, 'sqlite');
     assert.equal(health.data.stats.events, 14);
     assert.equal(health.data.stats.passes, 3);
-    assert.equal(health.data.stats.schedule, 11);
+    assert.equal(health.data.stats.schedule, 17);
     assert.equal(health.data.stats.faqs, 5);
     assert.equal(health.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(health.headers.get('x-frame-options'), 'DENY');
@@ -402,7 +402,7 @@ describe('TechySheikhpura Backend API & SQLite Integration', () => {
     }>('/api/admin/db/stats', { headers: bearerHeaders });
     assert.equal(dbStats.status, 200);
     assert.equal(dbStats.data.dbStats.integrityCheck, 'ok');
-    assert.equal(dbStats.data.dbStats.schemaVersion, 10);
+    assert.equal(dbStats.data.dbStats.schemaVersion, 11);
     assert.equal(Object.keys(dbStats.data.dbStats.tableCounts).length, 19);
 
     const optimizeRes = await apiJson<{ ok: boolean }>('/api/admin/db/optimize', {
@@ -716,7 +716,7 @@ describe('TechySheikhpura Backend API & SQLite Integration', () => {
       };
     }>('/api/health/db');
     assert.equal(dbHealth.status, 200);
-    assert.equal(dbHealth.data.diagnostics.schemaVersion, 10);
+    assert.equal(dbHealth.data.diagnostics.schemaVersion, 11);
     assert.equal(dbHealth.data.diagnostics.foreignKeyViolations, 0);
     assert.ok(dbHealth.data.diagnostics.tableCounts.team_members >= 2);
     assert.ok(dbHealth.data.diagnostics.indexCount >= 20);

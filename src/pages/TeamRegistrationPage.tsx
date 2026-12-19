@@ -332,6 +332,7 @@ export const TeamRegistrationPage: React.FC = () => {
                 <div className="p-2 rounded-xl bg-white border border-white/20">
                   <DelegateQrSvg
                     seedText={confirmedTeam.teamId}
+                    verifyId={confirmedTeam.teamId}
                     label={`Team Pass QR: ${confirmedTeam.teamId}`}
                     className="w-16 h-16"
                   />
@@ -413,6 +414,14 @@ export const TeamRegistrationPage: React.FC = () => {
                 <Printer className="w-4 h-4" />
                 <span>Print / Save Team Pass</span>
               </button>
+
+              <Link
+                to={`/verify?q=${encodeURIComponent(confirmedTeam.teamId)}`}
+                className="px-5 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 font-bold inline-flex items-center gap-2 transition-colors"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>Verify Squad Online</span>
+              </Link>
 
               <button
                 type="button"

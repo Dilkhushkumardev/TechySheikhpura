@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { X, CheckCircle2, Ticket, Phone, Users } from 'lucide-react';
+import { X, CheckCircle2, Ticket, Users } from 'lucide-react';
 import type { FestEvent } from '../../data/techySheikhpuraData';
 
 interface EventDetailModalProps {
@@ -119,8 +119,8 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event, onClo
             <div className="flex flex-wrap gap-4 text-slate-300 font-mono">
               {event.coordinators.map((c) => (
                 <div key={`${c.name}-${c.contact}`} className="flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 text-fuchsia-400" />
-                  <span>{c.name}: {c.contact}</span>
+                  <Users className="w-3.5 h-3.5 text-fuchsia-400" />
+                  <span>{c.name} — {c.contact}</span>
                 </div>
               ))}
             </div>

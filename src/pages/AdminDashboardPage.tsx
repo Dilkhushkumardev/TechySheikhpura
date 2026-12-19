@@ -56,6 +56,7 @@ import {
   downloadRegistrationsCsv,
   downloadTeamsCsv,
   fetchAdminDashboard,
+  optimizeAdminDatabase,
   toggleAdminAnnouncement,
   toggleRegistrationCheckIn,
   toggleTeamRegistrationCheckIn,
@@ -346,9 +347,13 @@ const FestInfoEditorForm: React.FC<FestInfoFormProps> = ({ festInfo, token, onSa
 const DatabaseHealthPanel: React.FC<{
   dbStats: DatabaseDiagnostics;
   token: string;
+  onOptimized: () => Promise<void>;
   onError: (msg: string) => void;
-}> = ({ dbStats, token, onError }) => {
+}> = ({ dbStats, token, onOptimized, onError }) => {
   const [downloading, setDownloading] = useState(false);
+  const [optimizing, setOptimizing] = useState(false);
+  const [optNotice, setOptNotice] = useState<string | null>(null);
+  const isOfflineToken = token.startsWith('offline-');
 
   const handleBackup = async () => {
     setDownloading(true);
@@ -361,23 +366,59 @@ const DatabaseHealthPanel: React.FC<{
     }
   };
 
+  const handleOptimize = async () => {
+    setOptimizing(true);
+    setOptNotice(null);
+    try {
+      const res = await optimizeAdminDatabase(token);
+      setOptNotice(res.result.message);
+      await onOptimized();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Failed to optimize SQLite database');
+    } finally {
+      setOptimizing(false);
+    }
+  };
+
   return (
     <div className="p-5 rounded-2xl bg-gradient-to-b from-[#061710] via-[#040d09] to-[#020504] border border-emerald-500/35 shadow-[0_4px_25px_rgba(16,185,129,0.08)] space-y-4 text-xs backdrop-blur-md">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-emerald-300 font-mono font-bold uppercase tracking-wider">
           <Database className="w-4 h-4 text-emerald-400" />
-          <span>SQLite Engine Diagnostics ({Object.keys(dbStats.tableCounts).length} Tables)</span>
+          <span>
+            SQLite Engine Diagnostics ({Object.keys(dbStats.tableCounts).length} Tables
+            {dbStats.sqliteVersion ? ` • v${dbStats.sqliteVersion}` : ''})
+          </span>
         </div>
-        <button
-          type="button"
-          onClick={() => void handleBackup()}
-          disabled={downloading}
-          className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-mono font-bold inline-flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.15)] transition-all"
-        >
-          {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-          <span>Download .db Backup</span>
-        </button>
+        {!isOfflineToken && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleOptimize()}
+              disabled={optimizing}
+              className="px-3.5 py-2 rounded-xl bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-400/40 text-fuchsia-200 font-mono font-bold inline-flex items-center gap-1.5 transition-all"
+            >
+              {optimizing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+              <span>Optimize &amp; Checkpoint</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleBackup()}
+              disabled={downloading}
+              className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-mono font-bold inline-flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.15)] transition-all"
+            >
+              {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+              <span>Download .db Backup</span>
+            </button>
+          </div>
+        )}
       </div>
+
+      {optNotice && (
+        <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 font-mono text-[11px]">
+          {optNotice}
+        </div>
+      )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono text-[11px]">
         <div className="p-2.5 rounded-xl bg-black/40 border border-white/10">
@@ -385,16 +426,24 @@ const DatabaseHealthPanel: React.FC<{
           <strong className="text-white uppercase">{dbStats.journalMode}</strong>
         </div>
         <div className="p-2.5 rounded-xl bg-black/40 border border-white/10">
-          <span className="text-slate-400 block text-[10px]">Integrity Check</span>
-          <strong className="text-emerald-300 uppercase">{dbStats.integrityCheck}</strong>
+          <span className="text-slate-400 block text-[10px]">Integrity / FK Check</span>
+          <strong className="text-emerald-300 uppercase">
+            {dbStats.integrityCheck} ({dbStats.foreignKeyViolations ?? 0} err)
+          </strong>
         </div>
         <div className="p-2.5 rounded-xl bg-black/40 border border-white/10">
-          <span className="text-slate-400 block text-[10px]">Schema Version</span>
-          <strong className="text-fuchsia-300">v{dbStats.schemaVersion}</strong>
+          <span className="text-slate-400 block text-[10px]">Schema &amp; Objects</span>
+          <strong className="text-fuchsia-300">
+            v{dbStats.schemaVersion}
+            {dbStats.indexCount !== undefined ? ` • ${dbStats.indexCount} idx` : ''}
+          </strong>
         </div>
         <div className="p-2.5 rounded-xl bg-black/40 border border-white/10">
-          <span className="text-slate-400 block text-[10px]">Allocated Size</span>
-          <strong className="text-white">{Math.round(dbStats.estimatedBytes / 1024)} KB</strong>
+          <span className="text-slate-400 block text-[10px]">Allocated / WAL</span>
+          <strong className="text-white">
+            {Math.round(dbStats.estimatedBytes / 1024)} KB
+            {dbStats.walSizeBytes ? ` (+${Math.round(dbStats.walSizeBytes / 1024)} KB)` : ''}
+          </strong>
         </div>
       </div>
 
@@ -1037,15 +1086,18 @@ export const AdminDashboardPage: React.FC = () => {
       setAuthToken(token);
       setPinInput('');
     } catch (err) {
-      // Fallback for GitHub Pages static hosting where API is unavailable
-      if (cleanPin.toUpperCase() === 'GECS2026') {
+      // Only fall back to static/offline console if the backend server is unreachable (network error).
+      // Never bypass an explicit HTTP 401/429 rejection from a live server.
+      if (err instanceof ApiError) {
+        setAuthError(err.message || 'Invalid Organizer Access PIN');
+      } else if (cleanPin.toUpperCase() === (import.meta.env.VITE_OFFLINE_ADMIN_PIN || 'GECS2026').toUpperCase()) {
         const offlineToken = 'offline-token-gecs2026';
         sessionStorage.setItem(TOKEN_STORAGE_KEY, offlineToken);
         setAuthToken(offlineToken);
         setDashboard(buildOfflineDashboardData());
         setPinInput('');
       } else {
-        setAuthError(err instanceof ApiError ? err.message : 'Invalid Organizer Access PIN');
+        setAuthError('Invalid Organizer Access PIN or backend server unreachable.');
       }
     } finally {
       setAuthLoading(false);
@@ -1342,31 +1394,33 @@ export const AdminDashboardPage: React.FC = () => {
                   <label htmlFor="admin-pin" className="block text-xs font-mono text-slate-300 font-semibold">
                     Organizer Access PIN
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => setPinInput('GECS2026')}
-                    className="text-[10px] font-mono text-fuchsia-300 hover:text-white underline cursor-pointer"
-                    title="Click to autofill dev PIN"
-                  >
-                    Autofill PIN (GECS2026)
-                  </button>
+                  {import.meta.env.DEV && (
+                    <button
+                      type="button"
+                      onClick={() => setPinInput('GECS2026')}
+                      className="text-[10px] font-mono text-fuchsia-300 hover:text-white underline cursor-pointer"
+                      title="Local dev mode quick fill"
+                    >
+                      Dev Autofill
+                    </button>
+                  )}
                 </div>
                 <div className="relative">
                   <input
                     id="admin-pin"
                     type="password"
                     required
+                    autoComplete="current-password"
                     value={pinInput}
                     onChange={(e) => setPinInput(e.target.value)}
-                    placeholder="Enter PIN: GECS2026"
+                    placeholder="Enter Organizer PIN"
                     className="w-full px-4 py-3 rounded-xl bg-[#030107] border border-white/20 text-white font-mono text-center tracking-widest text-base focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30 focus:outline-none transition-all placeholder:tracking-normal placeholder:text-sm placeholder:text-slate-500"
                   />
                   <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 </div>
-                <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 mt-2 px-1">
-                  <span>Authorized Dev PIN:</span>
-                  <code className="text-fuchsia-300 font-bold bg-white/5 border border-white/10 px-2 py-0.5 rounded">GECS2026</code>
-                </div>
+                <p className="text-[11px] font-mono text-slate-400 mt-2 px-1 text-center">
+                  Restricted access for authorized GEC Sheikhpura fest convenors only.
+                </p>
               </div>
 
               <button
@@ -2296,6 +2350,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <DatabaseHealthPanel
                   dbStats={dashboard.dbStats}
                   token={authToken}
+                  onOptimized={() => loadDashboard(authToken)}
                   onError={setActionError}
                 />
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

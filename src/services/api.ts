@@ -672,6 +672,15 @@ export async function downloadDatabaseBackup(token: string): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
+export function optimizeAdminDatabase(
+  token: string
+): Promise<{ ok: boolean; result: { changes: number; message: string; walCheckpointed?: number } }> {
+  return requestJson('/api/admin/db/optimize', {
+    method: 'POST',
+    headers: adminAuthHeaders(token),
+  });
+}
+
 export function createAdminClub(
   token: string,
   payload: Omit<CampusClub, 'id'> & { id?: string }

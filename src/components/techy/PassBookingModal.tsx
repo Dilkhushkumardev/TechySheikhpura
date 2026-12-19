@@ -287,6 +287,8 @@ export const PassBookingModal: React.FC<PassBookingModalProps> = ({
                   >
                     <DelegateQrSvg
                       seedText={`${confirmedPass.regId}|${confirmedPass.rollNo}|${confirmedPass.passName}|${confirmedPass.verifyCode || 'offline'}`}
+                      verifyId={confirmedPass.regId}
+                      verifySig={confirmedPass.verifyCode}
                       label={`Delegate QR badge ${confirmedPass.regId}`}
                       className="w-16 h-16"
                     />

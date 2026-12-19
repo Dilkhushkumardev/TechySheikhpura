@@ -73,8 +73,8 @@ export const FEST_INFO = {
   ],
   contacts: {
     email: "techy@gecsheikhpura.ac.in",
-    phone: "+91 6341 223010",
-    studentConvenor: "+91 98765 43210",
+    phone: "",
+    studentConvenor: "Supriya Singh (Student Convenor)",
     telegram: "https://t.me/beucsepreparation",
     linkedin: "https://www.linkedin.com/in/supriya-singh-6ba07a370/",
   }
@@ -100,8 +100,8 @@ export const FEST_EVENTS: FestEvent[] = [
       "Projects will be judged on innovation, UI/UX, tech implementation, and final pitch.",
     ],
     coordinators: [
-      { name: "Aryan Raj (CSE 3rd Year)", contact: "+91 98765 43210" },
-      { name: "Pooja Sharma (CSE 3rd Year)", contact: "+91 98765 43211" }
+      { name: "Aryan Raj (CSE 3rd Year)", contact: "CodeGECS Desk • Central Computing Center" },
+      { name: "Pooja Sharma (CSE 3rd Year)", contact: "E-Cell & HackArena Coordinator" }
     ],
     featured: true,
   },
@@ -124,8 +124,8 @@ export const FEST_EVENTS: FestEvent[] = [
       "Manual intervention results in a 5-second penalty per touch.",
     ],
     coordinators: [
-      { name: "Aditya Prakash (Mechatronics)", contact: "+91 98765 43212" },
-      { name: "Vikash Gupta (EE)", contact: "+91 98765 43213" }
+      { name: "Aditya Prakash (Mechatronics)", contact: "RoboGEC Desk • Robotics Arena" },
+      { name: "Vikash Gupta (EE)", contact: "Hardware & Calibration Lead" }
     ],
     featured: true,
   },
@@ -148,7 +148,7 @@ export const FEST_EVENTS: FestEvent[] = [
       "Each team is given 2 trial runs; best lap time determines final rank.",
     ],
     coordinators: [
-      { name: "Rohan Patel (Mechanical)", contact: "+91 98765 43214" }
+      { name: "Rohan Patel (Mechanical)", contact: "AeroX Flight Wing • Sports Grounds" }
     ],
     featured: true,
   },
@@ -171,7 +171,7 @@ export const FEST_EVENTS: FestEvent[] = [
       "Accuracy under 95% incurs speed deductions.",
     ],
     coordinators: [
-      { name: "Komal Verma (CSE)", contact: "+91 98765 43215" }
+      { name: "Komal Verma (CSE)", contact: "CSE Lab-3 Coordinator" }
     ],
   },
   {
@@ -192,7 +192,7 @@ export const FEST_EVENTS: FestEvent[] = [
       "Working prototype or software demo yields bonus evaluation points.",
     ],
     coordinators: [
-      { name: "Surya Prakash (Startup Cell)", contact: "+91 98765 43216" }
+      { name: "Surya Prakash (Startup Cell)", contact: "E-Cell Sheikhpura • Seminar Hall" }
     ],
     featured: true,
   },
@@ -215,7 +215,7 @@ export const FEST_EVENTS: FestEvent[] = [
       "First team to reach the final checkpoint with solved puzzle chain wins.",
     ],
     coordinators: [
-      { name: "Kajal Kumari (Civil)", contact: "+91 98765 43217" }
+      { name: "Kajal Kumari (Civil)", contact: "Admin Porch Coordinator Desk" }
     ],
   },
   {
@@ -236,7 +236,7 @@ export const FEST_EVENTS: FestEvent[] = [
       "Scoring based on dimensional accuracy, constraint definition, and completion speed.",
     ],
     coordinators: [
-      { name: "Nilesh Kumar (Mechanical)", contact: "+91 98765 43218" }
+      { name: "Nilesh Kumar (Mechanical)", contact: "CAD/CAM Studio Coordinator" }
     ],
   },
   {
@@ -257,7 +257,7 @@ export const FEST_EVENTS: FestEvent[] = [
       "Load efficiency ratio (Max Load Carried / Self Weight) determines the winner.",
     ],
     coordinators: [
-      { name: "Ravi Kumar (Civil)", contact: "+91 98765 43219" }
+      { name: "Ravi Kumar (Civil)", contact: "Civil Testing Bay Coordinator" }
     ],
   },
   {
@@ -279,7 +279,7 @@ export const FEST_EVENTS: FestEvent[] = [
       "Maps: Erangel and Miramar. 3 matches total.",
     ],
     coordinators: [
-      { name: "Shashi Sharma (EE)", contact: "+91 98765 43220" }
+      { name: "Shashi Sharma (EE)", contact: "GECS Esports Guild • Amphitheater" }
     ],
     featured: true,
   },
@@ -301,7 +301,7 @@ export const FEST_EVENTS: FestEvent[] = [
       "Custom room IDs shared 10 minutes prior to match schedule.",
     ],
     coordinators: [
-      { name: "Deepak Kumar (ECE)", contact: "+91 98765 43221" }
+      { name: "Deepak Kumar (ECE)", contact: "GECS Esports Guild • Theater-2" }
     ],
   },
   {
@@ -322,7 +322,7 @@ export const FEST_EVENTS: FestEvent[] = [
       "Negative marking for wrong answers in buzzer round.",
     ],
     coordinators: [
-      { name: "Neha Singh (EE)", contact: "+91 98765 43222" }
+      { name: "Neha Singh (EE)", contact: "Seminar Hall-2 Coordinator" }
     ],
   },
   {
@@ -343,7 +343,7 @@ export const FEST_EVENTS: FestEvent[] = [
       "Timed round with marks for elegance and neat wiring.",
     ],
     coordinators: [
-      { name: "Priya Ranjan (ECE)", contact: "+91 98765 43223" }
+      { name: "Priya Ranjan (ECE)", contact: "ECE Electronics Lab Coordinator" }
     ],
   },
   {
@@ -365,7 +365,7 @@ export const FEST_EVENTS: FestEvent[] = [
       "Judging covers responsive layout, performance, accessibility, and polish.",
     ],
     coordinators: [
-      { name: "Dilkhush Kumar (CSE)", contact: "+91 98765 43224" }
+      { name: "Dilkhush Kumar (CSE)", contact: "WebCraft Studio • CSE Lab-2" }
     ],
   },
   {
@@ -386,7 +386,7 @@ export const FEST_EVENTS: FestEvent[] = [
       "No phones or external search tools allowed inside the hall.",
     ],
     coordinators: [
-      { name: "Ankit Raj (EE)", contact: "+91 98765 43225" }
+      { name: "Ankit Raj (EE)", contact: "Academic Hall A-204 Coordinator" }
     ],
   },
 ];
@@ -470,11 +470,27 @@ export const FEST_SCHEDULE: ScheduleItem[] = [
   },
   {
     day: "Day 1",
+    time: "01:00 PM - 04:00 PM",
+    title: "WebCraft Studio: UI/UX & Web Sprint",
+    category: "Coding",
+    venue: "Lab-2, CSE Department",
+    description: "3-hour responsive React, Tailwind, and accessible web app building challenge.",
+  },
+  {
+    day: "Day 1",
     time: "01:30 PM - 04:30 PM",
     title: "Track-O-Bot: Autonomous Line Following",
     category: "Robotics",
     venue: "Central Robotics Arena",
     description: "Autonomous robots navigate complex curved tracks.",
+  },
+  {
+    day: "Day 1",
+    time: "02:00 PM - 03:30 PM",
+    title: "TriLexicon: Science & Tech Trivia",
+    category: "Fun & Brain",
+    venue: "Seminar Hall-2",
+    description: "Engineering general science quiz with written prelims and rapid-fire buzzer finals.",
   },
   {
     day: "Day 1",
@@ -518,6 +534,30 @@ export const FEST_SCHEDULE: ScheduleItem[] = [
   },
   {
     day: "Day 2",
+    time: "11:30 AM - 02:30 PM",
+    title: "Nirman: Truss Bridge Load Duel",
+    category: "Mechanical & Civil",
+    venue: "Civil Concrete Testing Bay",
+    description: "Build high-efficiency popsicle truss bridges and test them under live structural load.",
+  },
+  {
+    day: "Day 2",
+    time: "12:00 PM - 01:30 PM",
+    title: "TechnoCross: Engineering Logic Puzzle",
+    category: "Fun & Brain",
+    venue: "Academic Hall A-204",
+    description: "Timed technical crossword grids and rapid algorithmic brain teasers.",
+  },
+  {
+    day: "Day 2",
+    time: "01:00 PM - 03:00 PM",
+    title: "Circuitrix: Breadboard Debugging",
+    category: "Robotics",
+    venue: "Hardware Electronics Lab, ECE Block",
+    description: "Trace circuit schematics, spot planted hardware bugs, and verify waveforms.",
+  },
+  {
+    day: "Day 2",
     time: "02:00 PM - 05:00 PM",
     title: "Decode GECS: The Great Treasure Hunt",
     category: "Fun",
@@ -526,11 +566,19 @@ export const FEST_SCHEDULE: ScheduleItem[] = [
   },
   {
     day: "Day 2",
+    time: "03:30 PM - 06:30 PM",
+    title: "Esports Arena: Free Fire Clash",
+    category: "Esports",
+    venue: "Digital Theater-2",
+    description: "Bermuda custom-room squad knockout bracket for GEC Sheikhpura gamers.",
+  },
+  {
+    day: "Day 2",
     time: "05:30 PM - 07:30 PM",
     title: "Grand Valedictory & Prize Distribution",
     category: "Ceremony",
     venue: "Main Auditorium",
-    description: "Distribution of ₹10,000 cash prizes, trophies, certificates, and celebration DJ night.",
+    description: "Felicitation, distribution of ₹10,000+ cash rewards pool, trophies, digital certificates, and DJ night.",
   },
 ];
 
@@ -541,7 +589,7 @@ export const FEST_FAQS = [
   },
   {
     q: "How do I register for events?",
-    a: "You can purchase an All-Events Pass (₹149) or individual E-Sports Pass (₹29) directly through this website by clicking 'Get Pass' or 'Register Now'. You will receive an instant digital QR holographic pass."
+    a: "Every pass and team registration is 100% FREE (₹0) — zero payment required! Click 'Team Register' for squad events or 'Fest Passes' for individual entry to instantly generate your verified QR pass and digital E-Certificate."
   },
   {
     q: "Can I form cross-branch or cross-year teams?",
@@ -606,7 +654,7 @@ export const FEST_ORGANIZERS: OrganizerMember[] = [
     name: 'Dr. Anil Singh Yadav',
     role: 'Chief Patron & Principal',
     department: 'GEC Sheikhpura',
-    phone: '+91 6341 223010',
+    phone: '',
     category: 'faculty',
     featuredFooter: false,
   },
@@ -615,7 +663,7 @@ export const FEST_ORGANIZERS: OrganizerMember[] = [
     name: 'Supriya Singh',
     role: 'Student Convenor & Lead Organizer',
     department: 'GEC Sheikhpura',
-    phone: '+91 98765 43210',
+    phone: '',
     category: 'student',
     featuredFooter: true,
     linkedin: 'https://www.linkedin.com/in/supriya-singh-6ba07a370/',
@@ -705,7 +753,7 @@ export const FEST_RESULTS: FestResultItem[] = [
     teamName: 'TrussBuilders',
     branch: 'Civil Engineering',
     rollNo: '230412',
-    prize: '₹8,000 + Certificates',
+    prize: '₹6,000 + Trophies',
     announcedAt: '2026-09-29',
   },
 ];
