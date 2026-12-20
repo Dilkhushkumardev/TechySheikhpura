@@ -21,8 +21,10 @@ import {
   Radio,
   Search,
   ShieldCheck,
-  Users
+  Users,
+  ArrowUp
 } from 'lucide-react';
+import { ParticleCanvas } from '../components/common/ParticleCanvas';
 import {
   FEST_CLUBS,
   FEST_INFO,
@@ -67,6 +69,49 @@ function renderClubIcon(icon: CampusClub['icon'], colorClass: string) {
 interface AudioContextWindow extends Window {
   webkitAudioContext?: typeof AudioContext;
 }
+
+function getCategoryAccent(category: FestEvent['category']): {
+  badge: string;
+  hoverBorder: string;
+} {
+  switch (category) {
+    case 'Coding':
+      return {
+        badge: 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/45',
+        hoverBorder: 'hover:border-fuchsia-400/55',
+      };
+    case 'Robotics':
+      return {
+        badge: 'bg-purple-500/20 text-purple-200 border-purple-400/45',
+        hoverBorder: 'hover:border-purple-400/55',
+      };
+    case 'Aero & Drone':
+      return {
+        badge: 'bg-sky-500/20 text-sky-200 border-sky-400/45',
+        hoverBorder: 'hover:border-sky-400/55',
+      };
+    case 'Esports':
+      return {
+        badge: 'bg-pink-500/20 text-pink-200 border-pink-400/45',
+        hoverBorder: 'hover:border-pink-400/55',
+      };
+    case 'Startup & Pitch':
+      return {
+        badge: 'bg-amber-500/20 text-amber-200 border-amber-400/45',
+        hoverBorder: 'hover:border-amber-400/55',
+      };
+    case 'Mechanical & Civil':
+      return {
+        badge: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45',
+        hoverBorder: 'hover:border-emerald-400/55',
+      };
+    default:
+      return {
+        badge: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/45',
+        hoverBorder: 'hover:border-indigo-400/55',
+      };
+  }
+}
 import { CountdownTimer } from '../components/techy/CountdownTimer';
 import { TechyNavbar } from '../components/techy/TechyNavbar';
 import { TechyFooter } from '../components/techy/TechyFooter';
@@ -108,7 +153,9 @@ export const TechySheikhpuraPage: React.FC = () => {
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [activeTickerIndex, setActiveTickerIndex] = useState(0);
+  const [showBackToTop, setShowBackToTop] = useState(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const scrollBarRef = useRef<HTMLDivElement | null>(null);
 
   // Hydrate catalog & live registration ticker from SQLite backend
   useEffect(() => {
@@ -142,6 +189,26 @@ export const TechySheikhpuraPage: React.FC = () => {
     };
     window.addEventListener('mousemove', handleMouseMove);
     return () => window.removeEventListener('mousemove', handleMouseMove);
+  }, []);
+
+  // Zero-rerender scroll progress bar + back-to-top button visibility
+  useEffect(() => {
+    const handleScrollProgress = () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const ratio = docHeight > 0 ? Math.min(Math.max(scrollTop / docHeight, 0), 1) : 0;
+      if (scrollBarRef.current) {
+        scrollBarRef.current.style.transform = `scaleX(${ratio})`;
+      }
+      setShowBackToTop((prev) => {
+        const next = scrollTop > 520;
+        return prev === next ? prev : next;
+      });
+    };
+
+    handleScrollProgress();
+    window.addEventListener('scroll', handleScrollProgress, { passive: true });
+    return () => window.removeEventListener('scroll', handleScrollProgress);
   }, []);
 
   // Cycle activity ticker
@@ -243,7 +310,19 @@ export const TechySheikhpuraPage: React.FC = () => {
 
   return (
     <div className="relative min-h-screen bg-[#020003] text-white font-sans selection:bg-fuchsia-500/30 selection:text-white overflow-x-hidden">
-      
+      {/* Cyber Scroll Progress Bar */}
+      <div className="fixed top-0 left-0 right-0 z-[60] h-[2.5px] bg-white/5 pointer-events-none">
+        <div
+          ref={scrollBarRef}
+          className="h-full w-full origin-left bg-gradient-to-r from-fuchsia-500 via-pink-400 to-emerald-400 shadow-[0_0_12px_rgba(232,121,249,0.85)] transition-transform duration-75 ease-out"
+          style={{ transform: 'scaleX(0)' }}
+        />
+      </div>
+
+      {/* Subtle Cyber Architectural Grid + Ambient Kinetic Particle Mesh */}
+      <div className="fixed inset-0 cyber-grid-bg opacity-65 pointer-events-none z-0" />
+      <ParticleCanvas className="opacity-45" />
+
       {/* Dynamic Cursor Ambient Glow Spotlight (TechVerse Style) */}
       <div 
         className="pointer-events-none fixed inset-0 z-30 transition-opacity duration-300 hidden md:block"
@@ -252,34 +331,51 @@ export const TechySheikhpuraPage: React.FC = () => {
         }}
       />
 
-      {/* Floating Sound FX Toggle Button */}
-      <button
-        type="button"
-        onClick={() => {
-          const nextState = !soundEnabled;
-          setSoundEnabled(nextState);
-          if (nextState) playClickSound(true);
-        }}
-        className="fixed bottom-6 right-6 z-40 p-3 rounded-2xl bg-black/70 border border-white/20 text-white hover:text-fuchsia-300 shadow-xl backdrop-blur-xl transition-all hover:scale-110 flex items-center gap-2 text-xs font-mono"
-        title="Toggle Audio Effects"
-        aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
-      >
-        {soundEnabled ? (
-          <>
-            <Volume2 className="w-4 h-4 text-fuchsia-400 animate-pulse" />
-            <span className="hidden sm:inline text-[10px] uppercase font-bold text-fuchsia-300">
-              AUDIO FX ON
-            </span>
-          </>
-        ) : (
-          <>
-            <VolumeX className="w-4 h-4 text-slate-400" />
-            <span className="hidden sm:inline text-[10px] uppercase font-bold text-slate-400">
-              AUDIO FX OFF
-            </span>
-          </>
+      {/* Floating Bottom-Right HUD Actions (Back to Top + Audio FX) */}
+      <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5">
+        {showBackToTop && (
+          <button
+            type="button"
+            onClick={() => {
+              playClickSound();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="p-3 rounded-2xl bg-black/75 border border-emerald-400/35 text-emerald-300 hover:text-white hover:border-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.2)] backdrop-blur-xl transition-all hover:scale-110"
+            title="Scroll back to top"
+            aria-label="Scroll to top"
+          >
+            <ArrowUp className="w-4 h-4" />
+          </button>
         )}
-      </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            const nextState = !soundEnabled;
+            setSoundEnabled(nextState);
+            if (nextState) playClickSound(true);
+          }}
+          className="p-3 rounded-2xl bg-black/75 border border-white/20 text-white hover:text-fuchsia-300 hover:border-fuchsia-400/50 shadow-xl backdrop-blur-xl transition-all hover:scale-110 flex items-center gap-2 text-xs font-mono"
+          title="Toggle Audio Effects"
+          aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
+        >
+          {soundEnabled ? (
+            <>
+              <Volume2 className="w-4 h-4 text-fuchsia-400 animate-pulse" />
+              <span className="hidden sm:inline text-[10px] uppercase font-bold text-fuchsia-300">
+                AUDIO FX ON
+              </span>
+            </>
+          ) : (
+            <>
+              <VolumeX className="w-4 h-4 text-slate-400" />
+              <span className="hidden sm:inline text-[10px] uppercase font-bold text-slate-400">
+                AUDIO FX OFF
+              </span>
+            </>
+          )}
+        </button>
+      </div>
 
       {/* Navigation */}
       <TechyNavbar onOpenPassModal={() => { playClickSound(); handleOpenPass('all-events-pass'); }} />
@@ -410,9 +506,9 @@ export const TechySheikhpuraPage: React.FC = () => {
             {festInfo.stats.map((stat) => (
               <div 
                 key={stat.label}
-                className="p-4 rounded-2xl bg-[#0b0b11]/85 backdrop-blur-2xl border border-emerald-500/35 hover:border-emerald-400/70 transition-all shadow-[0_0_25px_rgba(16,185,129,0.1)] glass-card group"
+                className="hud-corners holo-card p-4 rounded-2xl bg-[#0b0b11]/85 backdrop-blur-2xl border border-emerald-500/35 hover:border-emerald-400/70 transition-all shadow-[0_0_25px_rgba(16,185,129,0.1)] glass-card group"
               >
-                <div className="text-2xl sm:text-3xl font-black font-display text-emerald-400 drop-shadow-[0_0_15px_rgba(16,185,129,0.35)] group-hover:scale-105 transition-transform">
+                <div className="text-2xl sm:text-3xl font-black font-display text-emerald-400 tabular-nums drop-shadow-[0_0_15px_rgba(16,185,129,0.35)] group-hover:scale-105 transition-transform">
                   {stat.value}
                 </div>
                 <span className="text-[11px] font-mono uppercase text-slate-300 font-bold tracking-wider">
@@ -623,10 +719,12 @@ export const TechySheikhpuraPage: React.FC = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {filteredEvents.map((ev) => (
+            {filteredEvents.map((ev) => {
+              const catAccent = getCategoryAccent(ev.category);
+              return (
               <div
                 key={ev.id}
-                className="rounded-3xl overflow-hidden bg-[#0b0b11]/85 border border-white/10 hover:border-emerald-500/40 shadow-2xl transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_0_25px_rgba(16,185,129,0.12)] flex flex-col justify-between group glass-card"
+                className={`holo-card rounded-3xl overflow-hidden bg-[#0b0b11]/85 border border-white/10 ${catAccent.hoverBorder} shadow-2xl transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_0_28px_rgba(217,70,239,0.14)] flex flex-col justify-between group glass-card`}
               >
                 <div>
                   {/* Image Banner */}
@@ -638,7 +736,7 @@ export const TechySheikhpuraPage: React.FC = () => {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0b0b11] via-[#0b0b11]/40 to-transparent"></div>
 
-                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/75 backdrop-blur-md text-white font-mono text-[10px] font-bold border border-white/15 uppercase">
+                    <span className={`absolute top-3 left-3 px-2.5 py-1 rounded-md backdrop-blur-md font-mono text-[10px] font-bold border uppercase ${catAccent.badge}`}>
                       {ev.category}
                     </span>
 
@@ -668,7 +766,7 @@ export const TechySheikhpuraPage: React.FC = () => {
                         <span>{ev.prizes}</span>
                       </div>
                       <span className="text-[10px] text-emerald-300 font-bold bg-emerald-500/15 px-2 py-0.5 rounded border border-emerald-500/35">
-                        EVENT CONCLUDED
+                        FREE ENTRY
                       </span>
                     </div>
                   </div>
@@ -694,10 +792,13 @@ export const TechySheikhpuraPage: React.FC = () => {
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
+
+      <div className="cyber-section-divider" aria-hidden="true" />
 
       {/* =========================================================================
           SECTION 4: PASSES & REGISTRATION (100% FREE ACCESS)
@@ -919,8 +1020,9 @@ export const TechySheikhpuraPage: React.FC = () => {
             {results.map((item) => (
               <div
                 key={item.id}
-                className="p-6 rounded-3xl bg-[#0b0b11]/85 border border-amber-400/30 hover:border-emerald-400/60 shadow-2xl glass-card flex flex-col justify-between space-y-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_0_25px_rgba(16,185,129,0.12)] group"
+                className="holo-card relative p-6 rounded-3xl bg-[#0b0b11]/85 border border-amber-400/35 hover:border-emerald-400/65 shadow-2xl glass-card flex flex-col justify-between space-y-4 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_0_30px_rgba(251,191,36,0.14)] group"
               >
+                <div className="absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-400/80 to-transparent pointer-events-none" />
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-300 font-mono text-[11px] font-bold uppercase tracking-wider">
@@ -964,6 +1066,8 @@ export const TechySheikhpuraPage: React.FC = () => {
           </div>
         </section>
       )}
+
+      <div className="cyber-section-divider" aria-hidden="true" />
 
       {/* =========================================================================
           SECTION 5: SCHEDULE & TIMELINE (DAY 1 VS DAY 2)
@@ -1009,26 +1113,31 @@ export const TechySheikhpuraPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Schedule List */}
-        <div className="space-y-4">
+        {/* Glowing Vertical Cyber Timeline Track */}
+        <div className="relative pl-6 sm:pl-9 space-y-4 before:content-[''] before:absolute before:left-2 sm:before:left-3.5 before:top-3 before:bottom-3 before:w-[2px] before:bg-gradient-to-b before:from-fuchsia-500/80 before:via-purple-500/50 before:to-emerald-500/80">
           {filteredSchedule.map((slot) => (
             <div
               key={`${slot.day}-${slot.time}-${slot.title}`}
-              className="p-5 sm:p-6 rounded-2xl bg-[#0b0b11]/85 border border-white/10 hover:border-emerald-500/35 hover:shadow-[0_0_15px_rgba(16,185,129,0.06)] glass-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all"
+              className="holo-card relative p-5 sm:p-6 rounded-2xl bg-[#0b0b11]/85 border border-white/10 hover:border-emerald-400/50 hover:shadow-[0_0_22px_rgba(16,185,129,0.12)] glass-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all group"
             >
+              {/* Timeline Node Marker */}
+              <span
+                aria-hidden="true"
+                className="absolute -left-[22px] sm:-left-[28px] top-7 w-3 h-3 rounded-full bg-[#020003] border-2 border-fuchsia-400 group-hover:border-emerald-400 group-hover:scale-125 shadow-[0_0_12px_rgba(232,121,249,0.85)] transition-all"
+              />
               <div className="space-y-1">
-                <div className="flex items-center gap-2 font-mono">
-                  <span className="text-fuchsia-400 font-bold text-xs">{slot.time}</span>
+                <div className="flex flex-wrap items-center gap-2 font-mono">
+                  <span className="text-fuchsia-300 font-bold text-xs">{slot.time}</span>
                   <span className="text-slate-600">•</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-white/10 text-slate-300 uppercase font-bold">
+                  <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-fuchsia-500/15 border border-fuchsia-400/30 text-fuchsia-200 uppercase font-bold">
                     {slot.category}
                   </span>
                 </div>
-                <h4 className="text-base font-bold text-white font-display">{slot.title}</h4>
+                <h4 className="text-base font-bold text-white font-display group-hover:text-emerald-200 transition-colors">{slot.title}</h4>
                 <p className="text-xs text-slate-400 leading-relaxed">{slot.description}</p>
               </div>
 
-              <div className="flex items-center gap-1.5 text-xs text-slate-300 font-mono shrink-0 bg-black/60 px-3 py-2 rounded-xl border border-emerald-500/30">
+              <div className="flex items-center gap-1.5 text-xs text-slate-300 font-mono shrink-0 bg-black/60 px-3.5 py-2 rounded-xl border border-emerald-500/30">
                 <MapPin className="w-3.5 h-3.5 text-emerald-400" />
                 <span>{slot.venue}</span>
               </div>
@@ -1036,6 +1145,8 @@ export const TechySheikhpuraPage: React.FC = () => {
           ))}
         </div>
       </section>
+
+      <div className="cyber-section-divider" aria-hidden="true" />
 
       {/* =========================================================================
           SECTION 6: FREQUENTLY ASKED QUESTIONS (FAQS)

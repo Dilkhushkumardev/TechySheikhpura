@@ -97,9 +97,10 @@ export const TechyNavbar: React.FC<TechyNavbarProps> = ({ onOpenPassModal }) => 
               <a
                 key={item.name}
                 href={item.href}
-                className="px-3 xl:px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-all duration-200"
+                className="relative px-3 xl:px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-fuchsia-500/10 border border-transparent hover:border-fuchsia-400/25 transition-all duration-200 group"
               >
-                {item.name}
+                <span>{item.name}</span>
+                <span className="pointer-events-none absolute inset-x-3 bottom-1 h-[1.5px] scale-x-0 group-hover:scale-x-100 transition-transform duration-200 bg-gradient-to-r from-fuchsia-400 to-emerald-400 rounded-full" />
               </a>
             ))}
           </nav>
