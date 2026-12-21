@@ -13,6 +13,7 @@ import {
   Lock,
   LogOut,
   MessageSquare,
+  QrCode,
   RefreshCw,
   Save,
   Search,
@@ -25,6 +26,7 @@ import {
   Users,
 } from 'lucide-react';
 import { TechyLogo } from '../components/techy/TechyLogo';
+import { QrGateScannerModal } from '../components/techy/QrGateScannerModal';
 import {
   FEST_EVENTS,
   FEST_INFO,
@@ -63,6 +65,7 @@ import {
   updateAdminFestInfo,
   updateAdminInquiryStatus,
   updateAdminPass,
+  updateTeamRegistrationStatus,
   verifyAdminPin,
   type AdminDashboardData,
   type AnnouncementRecord,
@@ -77,6 +80,7 @@ import {
   deleteOfflineTeam,
   downloadOfflineRegistrationsCsv,
   downloadOfflineTeamsCsv,
+  setOfflineTeamStatus,
   toggleOfflineRegistrationCheckIn,
   toggleOfflineTeamCheckIn,
 } from '../services/offlineStorage';
@@ -988,6 +992,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [passFilter, setPassFilter] = useState('All');
   const [teamSearch, setTeamSearch] = useState('');
   const [teamEventFilter, setTeamEventFilter] = useState('All');
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   // New event form state
   const [evTitle, setEvTitle] = useState('');
@@ -1150,6 +1155,23 @@ export const AdminDashboardPage: React.FC = () => {
       await loadDashboard(authToken);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to update team check-in status');
+    }
+  };
+
+  const handleUpdateTeamStatus = async (
+    teamId: string,
+    nextStatus: 'confirmed' | 'verified' | 'cancelled'
+  ) => {
+    if (isOfflineMode) {
+      setOfflineTeamStatus(teamId, nextStatus);
+      setDashboard(buildOfflineDashboardData());
+      return;
+    }
+    try {
+      await updateTeamRegistrationStatus(authToken, teamId, nextStatus);
+      await loadDashboard(authToken);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to update squad status');
     }
   };
 
@@ -1502,7 +1524,15 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500/20 to-teal-500/15 hover:from-emerald-500/30 hover:to-teal-500/25 border border-emerald-400/45 text-xs font-mono font-bold text-emerald-200 inline-flex items-center gap-1.5 transition-all shadow-[0_0_15px_rgba(16,185,129,0.18)] active:scale-95"
+            >
+              <QrCode className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Scan Gate QR</span>
+            </button>
             <button
               type="button"
               onClick={() => void loadDashboard(authToken)}
@@ -1950,17 +1980,40 @@ export const AdminDashboardPage: React.FC = () => {
                               )}
                             </td>
                             <td className="p-3.5">
-                              <button
-                                type="button"
-                                onClick={() => void handleToggleTeamCheckIn(team.teamId, team.checkedIn)}
-                                className={`px-3 py-1.5 rounded-lg font-bold text-[11px] transition-all shadow-sm ${
-                                  team.checkedIn
-                                    ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
-                                    : 'bg-amber-500/15 border border-amber-400/35 text-amber-300 hover:bg-emerald-500/20 hover:border-emerald-400/40 hover:text-emerald-300'
-                                }`}
-                              >
-                                {team.checkedIn ? 'Checked In ✓' : 'Check In'}
-                              </button>
+                              <div className="flex flex-col gap-1.5 items-start">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleToggleTeamCheckIn(team.teamId, team.checkedIn)}
+                                  className={`px-3 py-1.5 rounded-lg font-bold text-[11px] transition-all shadow-sm ${
+                                    team.checkedIn
+                                      ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
+                                      : 'bg-amber-500/15 border border-amber-400/35 text-amber-300 hover:bg-emerald-500/20 hover:border-emerald-400/40 hover:text-emerald-300'
+                                  }`}
+                                >
+                                  {team.checkedIn ? 'Checked In ✓' : 'Check In'}
+                                </button>
+                                <select
+                                  value={team.status}
+                                  aria-label={`Status for ${team.teamName}`}
+                                  onChange={(e) =>
+                                    void handleUpdateTeamStatus(
+                                      team.teamId,
+                                      e.target.value as 'confirmed' | 'verified' | 'cancelled'
+                                    )
+                                  }
+                                  className={`px-2 py-1 rounded-md text-[10px] font-mono font-bold uppercase border bg-[#05030a] focus:outline-none ${
+                                    team.status === 'verified'
+                                      ? 'border-emerald-500/45 text-emerald-300'
+                                      : team.status === 'cancelled'
+                                        ? 'border-rose-500/45 text-rose-300'
+                                        : 'border-fuchsia-500/40 text-fuchsia-300'
+                                  }`}
+                                >
+                                  <option value="confirmed">Confirmed</option>
+                                  <option value="verified">Verified</option>
+                                  <option value="cancelled">Cancelled</option>
+                                </select>
+                              </div>
                             </td>
                             <td className="p-3.5 text-right">
                               <button
@@ -2347,6 +2400,34 @@ export const AdminDashboardPage: React.FC = () => {
             {/* Tab 7: Fest Settings, Pass Tiers & Database Diagnostics */}
             {activeTab === 'settings' && (
               <div className="space-y-6">
+                {dashboard.eventOverview && dashboard.eventOverview.length > 0 && (
+                  <div className="p-5 rounded-2xl bg-gradient-to-b from-[#10081c] via-[#080511] to-[#040208] border border-fuchsia-500/30 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono font-bold uppercase tracking-wider text-fuchsia-300">
+                      <span>Event Arena Turnout Overview (v_event_overview)</span>
+                      <span className="text-[11px] text-emerald-400">
+                        Total Squad Participants:{' '}
+                        {dashboard.eventOverview.reduce((sum, item) => sum + item.squadParticipants, 0)}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono">
+                      {dashboard.eventOverview.map((item) => (
+                        <div
+                          key={item.eventId}
+                          className="p-3 rounded-xl bg-black/45 border border-white/10 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <strong className="text-white truncate font-sans text-xs">{item.eventTitle}</strong>
+                            <span className="text-[9px] text-fuchsia-300 uppercase shrink-0">{item.category}</span>
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] text-slate-300">
+                            <span>Squads: <strong className="text-emerald-300">{item.activeSquads}</strong></span>
+                            <span>Students: <strong className="text-white">{item.squadParticipants + item.soloBookings}</strong></span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <DatabaseHealthPanel
                   dbStats={dashboard.dbStats}
                   token={authToken}
@@ -2381,6 +2462,17 @@ export const AdminDashboardPage: React.FC = () => {
           </>
         )}
       </div>
+
+      {dashboard && (
+        <QrGateScannerModal
+          isOpen={scannerOpen}
+          onClose={() => setScannerOpen(false)}
+          registrations={dashboard.registrations}
+          teams={dashboard.teams ?? []}
+          onCheckInPass={handleToggleCheckIn}
+          onCheckInTeam={handleToggleTeamCheckIn}
+        />
+      )}
     </div>
   );
 };

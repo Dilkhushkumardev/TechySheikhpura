@@ -732,6 +732,12 @@ export const TechySheikhpuraPage: React.FC = () => {
                     <img
                       src={ev.image}
                       alt={ev.title}
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = `${import.meta.env.BASE_URL}gecs-campus.jpg`;
+                      }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 filter brightness-90"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0b0b11] via-[#0b0b11]/40 to-transparent"></div>

@@ -30,6 +30,7 @@ import {
   recordAuditLog,
   setRegistrationCheckIn,
   setTeamRegistrationCheckIn,
+  setTeamRegistrationStatus,
   toggleAnnouncementActive,
   updateEvent,
   updateFaq,
@@ -409,6 +410,23 @@ export async function handleAdminRoutes(
       team.teamId,
       `${team.teamName} (${team.eventTitle})`
     );
+    sendJson(res, 200, { team });
+    return true;
+  }
+
+  const teamStatusMatch = pathname.match(/^\/api\/admin\/teams\/([^/]+)\/status$/);
+  if (method === 'PATCH' && teamStatusMatch) {
+    const teamId = decodeRouteParam(teamStatusMatch[1]);
+    const body = await readJsonBody(req);
+    const status = body.status;
+    if (status !== 'confirmed' && status !== 'verified' && status !== 'cancelled') {
+      throw new HttpError(400, "status must be 'confirmed', 'verified', or 'cancelled'");
+    }
+    const team = setTeamRegistrationStatus(teamId, status);
+    if (!team) {
+      sendJson(res, 404, { error: `Team ${teamId} not found` });
+      return true;
+    }
     sendJson(res, 200, { team });
     return true;
   }

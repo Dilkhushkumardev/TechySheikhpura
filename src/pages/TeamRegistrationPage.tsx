@@ -13,8 +13,10 @@ import {
   ShieldAlert,
   ShieldCheck,
   Printer,
+  Share2,
   Sparkles,
   Ticket,
+  Award,
 } from 'lucide-react';
 import { FEST_EVENTS, FEST_INFO, type FestEvent } from '../data/techySheikhpuraData';
 import {
@@ -26,21 +28,14 @@ import {
 import { saveOfflineTeam } from '../services/offlineStorage';
 import { DelegateQrSvg } from '../components/techy/DelegateQrSvg';
 import { TechyLogo } from '../components/techy/TechyLogo';
-
-const BRANCH_OPTIONS = [
-  'Computer Science & Engineering (CSE)',
-  'Civil Engineering (CE)',
-  'Electrical Engineering (EE)',
-  'Electronics & Communication (ECE)',
-  'Mechanical Engineering (ME)',
-];
-
-const YEAR_OPTIONS = [
-  '1st Year (2026-30)',
-  '2nd Year (2025-29)',
-  '3rd Year (2024-28)',
-  '4th Year (2023-27)',
-];
+import { downloadDigitalCertificate } from '../utils/certificateGenerator';
+import {
+  buildTeamWhatsAppShareUrl,
+  FEST_BRANCH_OPTIONS,
+  FEST_YEAR_OPTIONS,
+  findDuplicateRosterRoll,
+  getEventMaxRosterSize,
+} from '../utils/teamHelpers';
 
 export const TeamRegistrationPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -58,12 +53,12 @@ export const TeamRegistrationPage: React.FC = () => {
   const [leaderRoll, setLeaderRoll] = useState('');
   const [leaderEmail, setLeaderEmail] = useState('');
   const [leaderPhone, setLeaderPhone] = useState('');
-  const [branch, setBranch] = useState(BRANCH_OPTIONS[0]);
-  const [year, setYear] = useState(YEAR_OPTIONS[2]);
+  const [branch, setBranch] = useState<string>(FEST_BRANCH_OPTIONS[0]);
+  const [year, setYear] = useState<string>(FEST_YEAR_OPTIONS[2]);
 
   // Dynamic Members State (starts with 1 member row for team events)
   const [members, setMembers] = useState<TeamMember[]>([
-    { name: '', rollNo: '', branch: BRANCH_OPTIONS[0] },
+    { name: '', rollNo: '', branch: FEST_BRANCH_OPTIONS[0] },
   ]);
 
   const [submitting, setSubmitting] = useState(false);
@@ -71,19 +66,29 @@ export const TeamRegistrationPage: React.FC = () => {
   const [duplicateId, setDuplicateId] = useState<string | null>(null);
   const [confirmedTeam, setConfirmedTeam] = useState<TeamRegistrationRecord | null>(null);
   const [copied, setCopied] = useState(false);
+  const [downloadingCert, setDownloadingCert] = useState(false);
 
   const currentEvent: FestEvent =
     FEST_EVENTS.find((e) => e.id === selectedEventId) || FEST_EVENTS[0];
+  const maxTotalRoster = getEventMaxRosterSize(currentEvent.teamSize);
+  const maxAdditionalMembers = Math.max(0, maxTotalRoster - 1);
+  const activeMembers = maxAdditionalMembers === 0 ? [] : members.slice(0, maxAdditionalMembers);
 
   const handleAddMember = () => {
-    if (members.length >= 5) {
-      setError('A team can have a maximum of 6 members (1 leader + 5 members).');
+    if (maxAdditionalMembers === 0) {
+      setError(`${currentEvent.title} is a Solo (1-member) event.`);
+      return;
+    }
+    if (activeMembers.length >= maxAdditionalMembers) {
+      setError(
+        `${currentEvent.title} allows a maximum roster of ${maxTotalRoster} students (1 leader + ${maxAdditionalMembers} teammates).`
+      );
       return;
     }
     setError(null);
     setMembers([
-      ...members,
-      { name: '', rollNo: '', branch: branch || BRANCH_OPTIONS[0] },
+      ...activeMembers,
+      { name: '', rollNo: '', branch: branch || FEST_BRANCH_OPTIONS[0] },
     ]);
   };
 
@@ -137,8 +142,8 @@ export const TeamRegistrationPage: React.FC = () => {
       return;
     }
 
-    // Filter valid members
-    const validMembers: TeamMember[] = members
+    // Filter valid members up to the selected event's roster cap
+    const validMembers: TeamMember[] = activeMembers
       .map((m) => ({
         name: m.name.trim(),
         rollNo: m.rollNo.trim().toUpperCase(),
@@ -146,6 +151,12 @@ export const TeamRegistrationPage: React.FC = () => {
         phone: m.phone?.trim() || undefined,
       }))
       .filter((m) => m.name.length > 0 && m.rollNo.length > 0);
+
+    const dupRoll = findDuplicateRosterRoll(leaderRoll, validMembers);
+    if (dupRoll) {
+      setError(`Duplicate roll number '${dupRoll}' found in roster. Each student must have a unique roll number.`);
+      return;
+    }
 
     setSubmitting(true);
 
@@ -168,7 +179,7 @@ export const TeamRegistrationPage: React.FC = () => {
       saveOfflineTeam(response.teamRegistration);
       triggerCelebration();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
         setError(err.message);
         if (err.existingRegId) {
           setDuplicateId(err.existingRegId);
@@ -176,8 +187,8 @@ export const TeamRegistrationPage: React.FC = () => {
         return;
       }
 
-      // Offline / GitHub Pages fallback
-      const offlineTeamId = `TS26-TEAM-${Math.floor(100 + Math.random() * 900)}`;
+      // Offline fallback only when backend server is unreachable
+      const offlineTeamId = `TS26-TEAM-${Math.floor(10000 + Math.random() * 90000)}`;
       const offlineTeam: TeamRegistrationRecord = {
         teamId: offlineTeamId,
         teamName: teamName.trim(),
@@ -214,13 +225,14 @@ export const TeamRegistrationPage: React.FC = () => {
     setLeaderRoll('');
     setLeaderEmail('');
     setLeaderPhone('');
-    setMembers([{ name: '', rollNo: '', branch: BRANCH_OPTIONS[0] }]);
+    setMembers([{ name: '', rollNo: '', branch: FEST_BRANCH_OPTIONS[0] }]);
     setError(null);
     setDuplicateId(null);
   };
 
   return (
     <div className="min-h-screen bg-[#020003] text-white py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+      <div className="fixed inset-0 cyber-grid-bg opacity-55 pointer-events-none z-0 print:hidden" />
       {/* Background Glow Orbs */}
       <div className="absolute top-10 left-1/2 -translate-x-1/2 w-[700px] h-[400px] bg-fuchsia-600/10 blur-[150px] rounded-full pointer-events-none"></div>
       <div className="absolute top-1/3 left-10 w-80 h-80 bg-purple-600/10 blur-[130px] rounded-full pointer-events-none"></div>
@@ -405,21 +417,56 @@ export const TeamRegistrationPage: React.FC = () => {
             </div>
 
             {/* Actions */}
-            <div className="flex flex-wrap items-center justify-center gap-3 font-mono text-xs">
+            <div className="flex flex-wrap items-center justify-center gap-3 font-mono text-xs print:hidden">
+              <a
+                href={buildTeamWhatsAppShareUrl(confirmedTeam)}
+                target="_blank"
+                rel="noreferrer"
+                className="px-5 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/45 text-emerald-200 font-bold inline-flex items-center gap-2 transition-colors"
+              >
+                <Share2 className="w-4 h-4 text-emerald-400" />
+                <span>Share on WhatsApp</span>
+              </a>
+
+              <button
+                type="button"
+                disabled={downloadingCert}
+                onClick={async () => {
+                  setDownloadingCert(true);
+                  try {
+                    await downloadDigitalCertificate({
+                      id: confirmedTeam.teamId,
+                      recipientName: `${confirmedTeam.leaderName} (${confirmedTeam.teamName})`,
+                      rollNo: confirmedTeam.leaderRoll,
+                      branch: confirmedTeam.branch,
+                      eventOrPassTitle: confirmedTeam.eventTitle,
+                      subtitle: confirmedTeam.projectTitle || `Verified Squad (${confirmedTeam.members.length + 1} Members)`,
+                      isTeam: true,
+                    });
+                  } finally {
+                    setDownloadingCert(false);
+                  }
+                }}
+                className="px-5 py-2.5 rounded-xl bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-400/45 text-fuchsia-200 font-bold inline-flex items-center gap-2 transition-colors"
+              >
+                {downloadingCert ? <Loader2 className="w-4 h-4 animate-spin" /> : <Award className="w-4 h-4 text-fuchsia-400" />}
+                <span>Squad E-Certificate</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => window.print()}
                 className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold inline-flex items-center gap-2 transition-colors shadow-sm"
               >
                 <Printer className="w-4 h-4" />
-                <span>Print / Save Team Pass</span>
+                <span>Print / Save Pass</span>
               </button>
 
               <Link
                 to={`/verify?q=${encodeURIComponent(confirmedTeam.teamId)}`}
-                className="px-5 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 font-bold inline-flex items-center gap-2 transition-colors"
+                className="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 font-bold inline-flex items-center gap-2 transition-colors"
               >
-                <ShieldCheck className="w-4 h-4" />
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
                 <span>Verify Squad Online</span>
               </Link>
 
@@ -466,7 +513,7 @@ export const TeamRegistrationPage: React.FC = () => {
 
             <form
               onSubmit={handleSubmit}
-              className="rounded-3xl bg-[#07060e]/95 border border-fuchsia-500/35 hover:border-fuchsia-400/50 p-6 sm:p-10 shadow-[0_0_50px_rgba(217,70,239,0.12)] space-y-8 backdrop-blur-2xl transition-all"
+              className="hud-corners rounded-3xl bg-[#07060e]/95 border border-fuchsia-500/35 hover:border-fuchsia-400/50 p-6 sm:p-10 shadow-[0_0_50px_rgba(217,70,239,0.12)] space-y-8 backdrop-blur-2xl transition-all"
             >
               {error && (
                 <div
@@ -652,7 +699,7 @@ export const TeamRegistrationPage: React.FC = () => {
                     onChange={(e) => setBranch(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#020003] border border-white/15 text-white focus:border-emerald-400 focus:outline-none font-mono"
                   >
-                    {BRANCH_OPTIONS.map((opt) => (
+                    {FEST_BRANCH_OPTIONS.map((opt) => (
                       <option key={opt} value={opt}>
                         {opt}
                       </option>
@@ -670,7 +717,7 @@ export const TeamRegistrationPage: React.FC = () => {
                     onChange={(e) => setYear(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#020003] border border-white/15 text-white focus:border-emerald-400 focus:outline-none font-mono"
                   >
-                    {YEAR_OPTIONS.map((opt) => (
+                    {FEST_YEAR_OPTIONS.map((opt) => (
                       <option key={opt} value={opt}>
                         {opt}
                       </option>
@@ -686,31 +733,38 @@ export const TeamRegistrationPage: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <UserPlus className="w-4 h-4 text-sky-400" />
                   <h2 className="text-sm font-bold font-mono uppercase tracking-wider text-sky-300">
-                    Step 3: Team Members Roster ({members.length} added)
+                    Step 3: Team Members Roster ({activeMembers.length}/{maxAdditionalMembers} added)
                   </h2>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleAddMember}
-                  className="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-300 font-mono text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  <span>Add Member</span>
-                </button>
+                {maxAdditionalMembers > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleAddMember}
+                    disabled={activeMembers.length >= maxAdditionalMembers}
+                    className="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-50 border border-sky-400/35 text-sky-300 font-mono text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Add Member</span>
+                  </button>
+                )}
               </div>
 
               <p className="text-[11px] text-slate-400 font-mono">
-                Add each team member's name and college roll number. For solo events, leave this empty.
+                {maxAdditionalMembers === 0
+                  ? `${currentEvent.title} is an individual (Solo) event — no extra teammates required.`
+                  : `Add up to ${maxAdditionalMembers} additional teammates for ${currentEvent.title} (${currentEvent.teamSize}).`}
               </p>
 
-              {members.length === 0 ? (
+              {activeMembers.length === 0 ? (
                 <div className="p-4 rounded-xl bg-[#050308] border border-white/10 text-center font-mono text-xs text-slate-400">
-                  No additional members added yet. Click &quot;Add Member&quot; above to include your teammates.
+                  {maxAdditionalMembers === 0
+                    ? 'Individual participation: Only Team Leader details are needed.'
+                    : 'No additional members added yet. Click "Add Member" above to include your teammates.'}
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {members.map((member, index) => (
+                  {activeMembers.map((member, index) => (
                     <div
                       key={`member-row-${index}`}
                       className="p-4 rounded-2xl bg-[#050308] border border-white/10 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
@@ -750,7 +804,7 @@ export const TeamRegistrationPage: React.FC = () => {
                           onChange={(e) => handleMemberChange(index, 'branch', e.target.value)}
                           className="w-full px-3 py-2 rounded-xl bg-[#020003] border border-white/15 text-white text-xs font-mono focus:border-sky-400 focus:outline-none"
                         >
-                          {BRANCH_OPTIONS.map((opt) => (
+                          {FEST_BRANCH_OPTIONS.map((opt) => (
                             <option key={opt} value={opt}>
                               {opt}
                             </option>
@@ -777,7 +831,7 @@ export const TeamRegistrationPage: React.FC = () => {
             {/* Submit Action Button */}
             <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4">
               <span className="text-xs font-mono text-slate-400">
-                Squad size: <strong className="text-white">{members.length + 1} students</strong> recorded under{' '}
+                Squad size: <strong className="text-white">{activeMembers.filter((m) => m.name.trim() && m.rollNo.trim()).length + 1} students</strong> recorded under{' '}
                 <strong className="text-fuchsia-300">{currentEvent.title}</strong>
               </span>
 

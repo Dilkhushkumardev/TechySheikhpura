@@ -195,6 +195,28 @@ export function toggleOfflineTeamCheckIn(teamId: string, checkedIn: boolean): Te
   return updated;
 }
 
+export function setOfflineTeamStatus(
+  teamId: string,
+  status: 'confirmed' | 'verified' | 'cancelled'
+): TeamRegistrationRecord | null {
+  const teams = getOfflineTeams();
+  const index = teams.findIndex((t) => t.teamId === teamId);
+  if (index === -1) return null;
+
+  const updated: TeamRegistrationRecord = {
+    ...teams[index],
+    status,
+  };
+  teams[index] = updated;
+
+  try {
+    localStorage.setItem(TEAMS_STORAGE_KEY, JSON.stringify(teams));
+  } catch {
+    // Ignore storage errors
+  }
+  return updated;
+}
+
 export function deleteOfflineTeam(teamId: string): boolean {
   const teams = getOfflineTeams();
   const filtered = teams.filter((t) => t.teamId !== teamId);
@@ -334,6 +356,21 @@ export function buildOfflineDashboardData(): AdminDashboardData {
     count,
   }));
 
+  const eventOverview = FEST_EVENTS.map((ev) => {
+    const activeTeams = teams.filter((t) => t.eventId === ev.id && t.status !== 'cancelled');
+    return {
+      eventId: ev.id,
+      eventTitle: ev.title,
+      category: ev.category,
+      featured: Boolean(ev.featured),
+      soloBookings: regs.filter((r) => r.eventId === ev.id).length,
+      activeSquads: activeTeams.length,
+      squadParticipants: activeTeams.reduce((sum, t) => sum + t.members.length + 1, 0),
+      checkedInSquads: activeTeams.filter((t) => t.checkedIn).length,
+      resultsCount: FEST_RESULTS.filter((res) => res.eventId === ev.id).length,
+    };
+  });
+
   const scheduleRecords: ScheduleItemRecord[] = FEST_SCHEDULE.map((item, idx) => ({
     ...item,
     id: `sched-offline-${idx + 1}`,
@@ -370,6 +407,7 @@ export function buildOfflineDashboardData(): AdminDashboardData {
     },
     passBreakdown,
     branchBreakdown,
+    eventOverview,
     registrations: regs,
     inquiries,
     teams,

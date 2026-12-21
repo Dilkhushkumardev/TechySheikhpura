@@ -38,6 +38,11 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event, onClo
           <img
             src={event.image}
             alt={event.title}
+            decoding="async"
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = `${import.meta.env.BASE_URL}gecs-campus.jpg`;
+            }}
             className="w-full h-full object-cover filter brightness-90"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0b0b11] via-[#0b0b11]/50 to-transparent"></div>

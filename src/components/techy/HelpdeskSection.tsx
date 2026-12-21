@@ -29,6 +29,11 @@ import {
   type TeamRegistrationRecord,
 } from '../../services/api';
 import { saveOfflineTeam } from '../../services/offlineStorage';
+import {
+  buildTeamWhatsAppShareUrl,
+  FEST_BRANCH_OPTIONS,
+  findDuplicateRosterRoll,
+} from '../../utils/teamHelpers';
 
 interface HelpdeskSectionProps {
   telegramUrl: string;
@@ -37,19 +42,11 @@ interface HelpdeskSectionProps {
 }
 
 const SUBJECT_PRESETS = [
-  'Pass Verification / Payment Query',
+  'Pass Verification & Gate Entry Query',
   'HackArena / Team Registration Help',
   'Robotics & Aero Arena Guidelines',
   'Campus Reporting & Accommodation',
   'Other Fest Support Query',
-];
-
-const BRANCH_OPTIONS = [
-  'Computer Science & Engineering (CSE)',
-  'Civil Engineering (CE)',
-  'Electrical Engineering (EE)',
-  'Electronics & Communication (ECE)',
-  'Mechanical Engineering (ME)',
 ];
 
 export const HelpdeskSection: React.FC<HelpdeskSectionProps> = ({
@@ -76,7 +73,7 @@ export const HelpdeskSection: React.FC<HelpdeskSectionProps> = ({
   const [leaderRoll, setLeaderRoll] = useState('');
   const [leaderEmail, setLeaderEmail] = useState('');
   const [leaderPhone, setLeaderPhone] = useState('');
-  const [leaderBranch, setLeaderBranch] = useState(BRANCH_OPTIONS[0]);
+  const [leaderBranch, setLeaderBranch] = useState<string>(FEST_BRANCH_OPTIONS[0]);
   const [member2Name, setMember2Name] = useState('');
   const [member2Roll, setMember2Roll] = useState('');
   const [submittingTeam, setSubmittingTeam] = useState(false);
@@ -168,8 +165,6 @@ export const HelpdeskSection: React.FC<HelpdeskSectionProps> = ({
       return;
     }
 
-    setSubmittingTeam(true);
-
     const membersList = [];
     if (member2Name.trim() && member2Roll.trim()) {
       membersList.push({
@@ -178,6 +173,14 @@ export const HelpdeskSection: React.FC<HelpdeskSectionProps> = ({
         branch: leaderBranch,
       });
     }
+
+    const dupRoll = findDuplicateRosterRoll(leaderRoll, membersList);
+    if (dupRoll) {
+      setTeamError(`Duplicate roll number '${dupRoll}' found between leader and teammate.`);
+      return;
+    }
+
+    setSubmittingTeam(true);
 
     try {
       const res = await createTeamRegistration({
@@ -202,12 +205,12 @@ export const HelpdeskSection: React.FC<HelpdeskSectionProps> = ({
       setMember2Name('');
       setMember2Roll('');
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
         setTeamError(err.message);
         return;
       }
       // Offline fallback for static GitHub Pages
-      const offlineTeamId = `TS26-TEAM-${Math.floor(100 + Math.random() * 900)}`;
+      const offlineTeamId = `TS26-TEAM-${Math.floor(10000 + Math.random() * 90000)}`;
       const fallbackTeam: TeamRegistrationRecord = {
         teamId: offlineTeamId,
         teamName: teamName.trim(),
@@ -454,11 +457,19 @@ export const HelpdeskSection: React.FC<HelpdeskSectionProps> = ({
                       <strong className="text-white">{submittedTeam.leaderName}</strong> ({submittedTeam.leaderRoll}). Saved directly in the TechySheikhpura Desk queue!
                     </p>
                     <div className="flex flex-wrap items-center justify-center gap-3 pt-3">
+                      <a
+                        href={buildTeamWhatsAppShareUrl(submittedTeam)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-5 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-xs font-mono font-bold text-emerald-200 transition-colors"
+                      >
+                        Share on WhatsApp
+                      </a>
                       <Link
-                        to="/team-register"
+                        to={`/verify?q=${encodeURIComponent(submittedTeam.teamId)}`}
                         className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-xs font-mono font-bold text-white shadow-glow-fuchsia transition-transform hover:scale-105"
                       >
-                        Open Full Team Pass &amp; Details
+                        Verify Pass &amp; E-Certificate
                       </Link>
                       <button
                         type="button"
@@ -597,7 +608,7 @@ export const HelpdeskSection: React.FC<HelpdeskSectionProps> = ({
                         onChange={(e) => setLeaderBranch(e.target.value)}
                         className="w-full px-3.5 py-2.5 rounded-xl bg-[#090812] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30 focus:outline-none font-mono text-xs transition-all"
                       >
-                        {BRANCH_OPTIONS.map((opt) => (
+                        {FEST_BRANCH_OPTIONS.map((opt) => (
                           <option key={opt} value={opt}>
                             {opt}
                           </option>

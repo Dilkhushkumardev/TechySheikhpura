@@ -2066,9 +2066,11 @@ export function listTeamRegistrations(options: { eventId?: string; q?: string } 
     params.push(options.eventId);
   }
   if (options.q && options.q.trim().length > 0) {
-    const term = `%${options.q.trim()}%`;
-    sql += ' AND (team_name LIKE ? OR leader_name LIKE ? OR leader_roll LIKE ? OR leader_email LIKE ? OR team_id LIKE ? OR project_title LIKE ?)';
-    params.push(term, term, term, term, term, term);
+    const cleanQ = options.q.trim();
+    const term = `%${cleanQ}%`;
+    sql +=
+      ' AND (team_name LIKE ? OR leader_name LIKE ? OR leader_roll LIKE ? OR leader_email LIKE ? OR team_id LIKE ? OR project_title LIKE ? OR EXISTS (SELECT 1 FROM team_members tm WHERE tm.team_id = team_registrations.team_id AND UPPER(tm.roll_no) = UPPER(?)))';
+    params.push(term, term, term, term, term, term, cleanQ);
   }
 
   sql += ' ORDER BY created_at DESC';
@@ -2099,6 +2101,30 @@ export function setTeamRegistrationCheckIn(teamId: string, checkedIn: boolean): 
     'team_registration',
     teamId,
     `Team '${existing.teamName}' check-in changed to ${checkedIn}`
+  );
+
+  return getTeamRegistrationById(teamId);
+}
+
+export function setTeamRegistrationStatus(
+  teamId: string,
+  status: 'confirmed' | 'verified' | 'cancelled'
+): TeamRegistrationRecord | null {
+  const db = getDb();
+  const existing = getTeamRegistrationById(teamId);
+  if (!existing) return null;
+
+  db.prepare(`
+    UPDATE team_registrations
+    SET status = ?
+    WHERE team_id = ?
+  `).run(status, teamId);
+
+  recordAuditLog(
+    'TEAM_STATUS_UPDATED',
+    'team_registration',
+    teamId,
+    `Team '${existing.teamName}' status changed from '${existing.status}' to '${status}'`
   );
 
   return getTeamRegistrationById(teamId);
@@ -2603,6 +2629,8 @@ export function getAdminDashboard() {
   const inqRows = db.prepare('SELECT * FROM inquiries ORDER BY created_at DESC').all() as SqlRow[];
   const passBreakdownRows = db.prepare('SELECT * FROM v_pass_tier_summary').all() as SqlRow[];
   const branchRows = db.prepare('SELECT * FROM v_branch_distribution').all() as SqlRow[];
+  const eventOverviewRows = db.prepare('SELECT * FROM v_event_overview').all() as SqlRow[];
+  const dailyTrendRows = db.prepare('SELECT * FROM v_daily_registration_trend LIMIT 14').all() as SqlRow[];
 
   const totalRevenueRow = db
     .prepare('SELECT COALESCE(SUM(price), 0) AS totalRevenue FROM registrations')
@@ -2632,6 +2660,22 @@ export function getAdminDashboard() {
     branchBreakdown: branchRows.map((r) => ({
       branch: asString(r.branch),
       count: asNumber(r.bookings),
+    })),
+    eventOverview: eventOverviewRows.map((r) => ({
+      eventId: asString(r.event_id),
+      eventTitle: asString(r.event_title),
+      category: asString(r.category),
+      featured: asNumber(r.featured) === 1,
+      soloBookings: asNumber(r.solo_bookings),
+      activeSquads: asNumber(r.active_squads),
+      squadParticipants: asNumber(r.squad_participants),
+      checkedInSquads: asNumber(r.checked_in_squads),
+      resultsCount: asNumber(r.results_count),
+    })),
+    dailyTrend: dailyTrendRows.map((r) => ({
+      day: asString(r.day),
+      passBookings: asNumber(r.pass_bookings),
+      teamSignups: asNumber(r.team_signups),
     })),
     registrations,
     inquiries,

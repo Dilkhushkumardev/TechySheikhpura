@@ -588,6 +588,14 @@ describe('TechySheikhpura Backend API & SQLite Integration', () => {
     assert.ok(verifyRes.data.count >= 1);
     assert.equal(verifyRes.data.teams[0]?.teamId, team.teamId);
 
+    // Verify by non-leader squad member roll number (via normalized team_members table)
+    const memberVerifyRes = await apiJson<{
+      count: number;
+      teams: { teamId: string }[];
+    }>('/api/team-registrations/verify?q=23105147089');
+    assert.equal(memberVerifyRes.status, 200);
+    assert.ok(memberVerifyRes.data.teams.some((t) => t.teamId === team.teamId));
+
     // Get single team
     const getRes = await apiJson<{ teamRegistration: { teamId: string } }>(
       `/api/team-registrations/${team.teamId}`
@@ -623,6 +631,27 @@ describe('TechySheikhpura Backend API & SQLite Integration', () => {
     );
     assert.equal(checkinRes.status, 200);
     assert.equal(checkinRes.data.team.checkedIn, true);
+
+    // Admin update squad status (confirmed -> verified -> cancelled)
+    const statusRes = await apiJson<{ team: { teamId: string; status: string } }>(
+      `/api/admin/teams/${team.teamId}/status`,
+      {
+        method: 'PATCH',
+        headers: adminHeaders,
+        body: JSON.stringify({ status: 'verified' }),
+      }
+    );
+    assert.equal(statusRes.status, 200);
+    assert.equal(statusRes.data.team.status, 'verified');
+
+    // Admin dashboard includes eventOverview and dailyTrend analytics views
+    const dashAnalytics = await apiJson<{
+      eventOverview: { eventId: string; activeSquads: number }[];
+      dailyTrend: { day: string }[];
+    }>('/api/admin/dashboard', { headers: adminHeaders });
+    assert.equal(dashAnalytics.status, 200);
+    assert.ok(dashAnalytics.data.eventOverview.length === 14);
+    assert.ok(Array.isArray(dashAnalytics.data.dailyTrend));
 
     // Admin export CSV
     const csvRes = await fetch(`${baseUrl}/api/admin/teams/export.csv`, {

@@ -10,6 +10,7 @@ import {
   type RegistrationRecord,
 } from '../../services/api';
 import { DelegateQrSvg } from './DelegateQrSvg';
+import { FEST_BRANCH_OPTIONS, FEST_YEAR_OPTIONS } from '../../utils/teamHelpers';
 
 interface PassBookingModalProps {
   isOpen: boolean;
@@ -501,10 +502,9 @@ export const PassBookingModal: React.FC<PassBookingModalProps> = ({
                       onChange={(e) => setYear(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl bg-[#020003] border border-white/15 text-white focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400/25 focus:outline-none transition-all"
                     >
-                      <option>1st Year (2026-30)</option>
-                      <option>2nd Year (2025-29)</option>
-                      <option>3rd Year (2024-28)</option>
-                      <option>4th Year (2023-27)</option>
+                      {FEST_YEAR_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>{opt}</option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -520,12 +520,9 @@ export const PassBookingModal: React.FC<PassBookingModalProps> = ({
                       onChange={(e) => setBranch(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl bg-[#020003] border border-white/15 text-white focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400/25 focus:outline-none transition-all"
                     >
-                      <option>Computer Science &amp; Engineering (CSE)</option>
-                      <option>Electronics &amp; Communication Engineering (ECE)</option>
-                      <option>Electrical Engineering (EE)</option>
-                      <option>Civil Engineering (CE)</option>
-                      <option>Mechanical Engineering (ME)</option>
-                      <option>Mechatronics Engineering</option>
+                      {FEST_BRANCH_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>{opt}</option>
+                      ))}
                     </select>
                   </div>
 
@@ -555,7 +552,7 @@ export const PassBookingModal: React.FC<PassBookingModalProps> = ({
                       required
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+91 98765 43210"
+                      placeholder="10-digit WhatsApp number"
                       className="w-full px-3 py-2 rounded-xl bg-[#020003]/80 border border-white/15 text-white focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400/25 focus:outline-none font-mono transition-all"
                     />
                   </div>

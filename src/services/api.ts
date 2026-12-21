@@ -262,6 +262,24 @@ export interface UpdateFestInfoPayload {
   linkedin?: string;
 }
 
+export interface EventOverviewRecord {
+  eventId: string;
+  eventTitle: string;
+  category: string;
+  featured: boolean;
+  soloBookings: number;
+  activeSquads: number;
+  squadParticipants: number;
+  checkedInSquads: number;
+  resultsCount: number;
+}
+
+export interface DailyTrendRecord {
+  day: string;
+  passBookings: number;
+  teamSignups: number;
+}
+
 export interface AdminDashboardData {
   summary: {
     totalRegistrations: number;
@@ -283,6 +301,8 @@ export interface AdminDashboardData {
     branch: string;
     count: number;
   }[];
+  eventOverview?: EventOverviewRecord[];
+  dailyTrend?: DailyTrendRecord[];
   registrations: RegistrationRecord[];
   inquiries: InquiryRecord[];
   teams?: TeamRegistrationRecord[];
@@ -540,6 +560,18 @@ export function toggleTeamRegistrationCheckIn(
     method: 'PATCH',
     headers: adminAuthHeaders(token),
     body: JSON.stringify({ checkedIn }),
+  });
+}
+
+export function updateTeamRegistrationStatus(
+  token: string,
+  teamId: string,
+  status: 'confirmed' | 'verified' | 'cancelled'
+): Promise<{ team: TeamRegistrationRecord }> {
+  return requestJson(`/api/admin/teams/${encodeURIComponent(teamId)}/status`, {
+    method: 'PATCH',
+    headers: adminAuthHeaders(token),
+    body: JSON.stringify({ status }),
   });
 }
 
