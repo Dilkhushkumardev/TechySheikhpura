@@ -2,11 +2,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   DuplicateRegistrationError,
   DuplicateTeamRegistrationError,
+  createFeedback,
   createInquiry,
   createRegistration,
   createTeamRegistration,
   getEventById,
   getEventStats,
+  getFeedbackSummary,
   getFestBundle,
   getHealthStats,
   getDatabaseDiagnostics,
@@ -18,6 +20,9 @@ import {
   listEventResults,
   listEvents,
   listFaqs,
+  listFeedback,
+  listGalleryPhotos,
+  listLeaderboard,
   listOrganizers,
   listPasses,
   listSchedule,
@@ -26,6 +31,7 @@ import {
   type OrganizerMember,
   type TeamMember,
 } from '../db/database.ts';
+import { broadcastLiveEvent, registerLiveStreamClient } from '../events/liveStream.ts';
 import { isPassVerifyCodeValid } from '../middleware/auth.ts';
 import {
   HttpError,
@@ -63,6 +69,11 @@ export async function handlePublicRoutes(
         'GET /api/organizers',
         'GET /api/announcements',
         'GET /api/results',
+        'GET /api/leaderboard',
+        'GET /api/gallery',
+        'GET /api/feedback',
+        'POST /api/feedback',
+        'GET /api/stream',
         'GET /api/activity',
         'POST /api/registrations',
         'GET /api/registrations/verify',
@@ -173,9 +184,73 @@ export async function handlePublicRoutes(
     return true;
   }
 
+  if (method === 'GET' && pathname === '/api/stream') {
+    registerLiveStreamClient(req, res);
+    return true;
+  }
+
   if (method === 'GET' && pathname === '/api/results') {
     const eventId = url.searchParams.get('eventId') || undefined;
     sendJson(res, 200, { results: listEventResults(eventId) });
+    return true;
+  }
+
+  if (method === 'GET' && pathname === '/api/leaderboard') {
+    const eventId = url.searchParams.get('eventId') || undefined;
+    sendJson(res, 200, { leaderboard: listLeaderboard(eventId) });
+    return true;
+  }
+
+  if (method === 'GET' && pathname === '/api/gallery') {
+    const category = url.searchParams.get('category') || undefined;
+    sendJson(res, 200, { gallery: listGalleryPhotos(category) });
+    return true;
+  }
+
+  if (method === 'GET' && pathname === '/api/feedback') {
+    const eventId = url.searchParams.get('eventId') || undefined;
+    sendJson(res, 200, {
+      feedback: listFeedback(eventId),
+      summary: getFeedbackSummary(),
+    });
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/api/feedback') {
+    const body = await readJsonBody(req);
+    const eventId = readRequiredString(body, 'eventId', 2, 60);
+    const studentName = readRequiredString(body, 'studentName', 2, 100);
+    const rollNo = readOptionalString(body, 'rollNo', 40);
+    const reviewText = readRequiredString(body, 'reviewText', 5, 500);
+    const rawRating = typeof body.rating === 'number' ? body.rating : Number(body.rating);
+    if (!Number.isFinite(rawRating) || rawRating < 1 || rawRating > 5) {
+      throw new HttpError(400, 'rating must be an integer between 1 and 5');
+    }
+    try {
+      const feedback = createFeedback({
+        eventId,
+        studentName,
+        rollNo,
+        rating: Math.round(rawRating),
+        reviewText,
+      });
+      broadcastLiveEvent('feedback', {
+        eventId: feedback.eventId,
+        eventTitle: feedback.eventTitle,
+        rating: feedback.rating,
+        studentName: feedback.studentName,
+      });
+      sendJson(res, 201, {
+        feedback,
+        summary: getFeedbackSummary(),
+      });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Failed to submit feedback';
+      if (msg.includes('does not exist')) {
+        throw new HttpError(400, msg);
+      }
+      throw error;
+    }
     return true;
   }
 
@@ -217,6 +292,12 @@ export async function handlePublicRoutes(
         phone,
         email,
         teamName,
+      });
+      broadcastLiveEvent('registration', {
+        regId: registration.regId,
+        fullName: registration.fullName,
+        passName: registration.passName,
+        eventTitle: registration.eventTitle,
       });
       sendJson(res, 201, {
         registration,
@@ -332,6 +413,12 @@ export async function handlePublicRoutes(
         members,
         projectTitle,
         notes,
+      });
+      broadcastLiveEvent('team', {
+        teamId: teamRegistration.teamId,
+        teamName: teamRegistration.teamName,
+        eventId: teamRegistration.eventId,
+        eventTitle: teamRegistration.eventTitle,
       });
       sendJson(res, 201, {
         teamRegistration,

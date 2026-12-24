@@ -236,6 +236,53 @@ CREATE TABLE IF NOT EXISTS event_results (
   FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS leaderboard_entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id TEXT NOT NULL,
+  team_or_player TEXT NOT NULL,
+  squad_members TEXT,
+  placement_points INTEGER NOT NULL DEFAULT 0,
+  kill_points INTEGER NOT NULL DEFAULT 0,
+  score_points INTEGER NOT NULL DEFAULT 0,
+  status_badge TEXT NOT NULL DEFAULT 'Finalist',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS gallery_photos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL,
+  caption TEXT NOT NULL,
+  image_url TEXT NOT NULL,
+  event_id TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS event_feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id TEXT NOT NULL,
+  student_name TEXT NOT NULL,
+  roll_no TEXT,
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  review_text TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS coordinator_keys (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  label TEXT NOT NULL,
+  event_id TEXT NOT NULL,
+  pin_hash TEXT NOT NULL UNIQUE,
+  is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+);
+
 -- Full-text search index for fast event discovery (kept in sync by triggers)
 CREATE VIRTUAL TABLE IF NOT EXISTS events_fts USING fts5(
   event_id UNINDEXED,
@@ -271,6 +318,10 @@ CREATE INDEX IF NOT EXISTS idx_activity_created ON activity_feed(id DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(id DESC);
 CREATE INDEX IF NOT EXISTS idx_announcements_active ON announcements(is_active, id DESC);
 CREATE INDEX IF NOT EXISTS idx_results_event ON event_results(event_id);
+CREATE INDEX IF NOT EXISTS idx_leaderboard_event ON leaderboard_entries(event_id, score_points DESC, sort_order ASC);
+CREATE INDEX IF NOT EXISTS idx_gallery_category ON gallery_photos(category, sort_order ASC);
+CREATE INDEX IF NOT EXISTS idx_feedback_event ON event_feedback(event_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_coordinator_event ON coordinator_keys(event_id, is_active);
 
 -- Expression indexes matching case-insensitive lookups (avoids full table scans)
 CREATE INDEX IF NOT EXISTS idx_registrations_reg_id_upper ON registrations(UPPER(reg_id));
@@ -367,6 +418,17 @@ FROM (
 )
 GROUP BY day
 ORDER BY day DESC;
+
+CREATE VIEW IF NOT EXISTS v_event_rating_summary AS
+SELECT
+  e.id AS event_id,
+  e.title AS event_title,
+  COUNT(f.id) AS total_reviews,
+  ROUND(COALESCE(AVG(f.rating), 0), 2) AS avg_rating
+FROM events e
+LEFT JOIN event_feedback f ON f.event_id = e.id
+GROUP BY e.id, e.title, e.sort_order
+ORDER BY e.sort_order ASC;
 
 -- Timestamp maintenance triggers
 CREATE TRIGGER IF NOT EXISTS trg_fest_info_touch

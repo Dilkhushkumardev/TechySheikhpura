@@ -10,7 +10,11 @@ import {
 } from '../data/techySheikhpuraData';
 import type {
   AdminDashboardData,
+  EventFeedbackRecord,
+  FeedbackSummaryRecord,
+  GalleryPhotoRecord,
   InquiryRecord,
+  LeaderboardEntryRecord,
   RegistrationRecord,
   ScheduleItemRecord,
   TeamRegistrationRecord,
@@ -19,6 +23,9 @@ import type {
 const TEAMS_STORAGE_KEY = 'techy_sheikhpura_teams';
 const PASSES_STORAGE_KEY = 'techy_sheikhpura_passes';
 const INQUIRIES_STORAGE_KEY = 'techy_sheikhpura_inquiries';
+const LEADERBOARD_STORAGE_KEY = 'techy_sheikhpura_leaderboard';
+const GALLERY_STORAGE_KEY = 'techy_sheikhpura_gallery';
+const FEEDBACK_STORAGE_KEY = 'techy_sheikhpura_feedback';
 
 const SEED_TEAMS: TeamRegistrationRecord[] = [
   {
@@ -395,6 +402,11 @@ export function buildOfflineDashboardData(): AdminDashboardData {
     announcedAt: new Date().toISOString(),
   }));
 
+  const leaderboard = getOfflineLeaderboard();
+  const gallery = getOfflineGallery();
+  const feedback = getOfflineFeedback();
+  const feedbackSummary = getOfflineFeedbackSummary();
+
   return {
     summary: {
       totalRegistrations: regs.length,
@@ -427,6 +439,12 @@ export function buildOfflineDashboardData(): AdminDashboardData {
       },
     ],
     results: resultRecords,
+    leaderboard,
+    gallery,
+    feedback,
+    feedbackSummary,
+    coordinatorKeys: [],
+    session: { role: 'organizer', label: 'Offline Organizer Mode' },
     festInfo: {
       ...FEST_INFO,
       shortCollegeName: FEST_INFO.shortCollegeName,
@@ -448,7 +466,7 @@ export function buildOfflineDashboardData(): AdminDashboardData {
       foreignKeys: true,
       integrityCheck: 'ok',
       foreignKeyViolations: 0,
-      schemaVersion: 10,
+      schemaVersion: 12,
       pageSize: 4096,
       pageCount: 1,
       estimatedBytes: 16384,
@@ -459,6 +477,9 @@ export function buildOfflineDashboardData(): AdminDashboardData {
         events: FEST_EVENTS.length,
         passes: FEST_PASSES.length,
         schedule: scheduleRecords.length,
+        leaderboard_entries: leaderboard.length,
+        gallery_photos: gallery.length,
+        event_feedback: feedback.length,
       },
     },
   };
@@ -572,4 +593,384 @@ export function downloadOfflineRegistrationsCsv(regsInput?: RegistrationRecord[]
 
   const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
   triggerCsvDownload(`techysheikhpura-registrations-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+}
+
+const SEED_LEADERBOARD: LeaderboardEntryRecord[] = [
+  {
+    id: 1,
+    eventId: 'esports-bgmi',
+    eventTitle: 'Esports Arena: BGMI Battle Royale',
+    category: 'Esports',
+    teamOrPlayer: 'AlphaX Esports',
+    squadMembers: 'Vikash, Sameer, Rahul, Ankit',
+    placementPoints: 30,
+    killPoints: 26,
+    scorePoints: 56,
+    statusBadge: 'WWCD Champion',
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 2,
+    eventId: 'esports-bgmi',
+    eventTitle: 'Esports Arena: BGMI Battle Royale',
+    category: 'Esports',
+    teamOrPlayer: 'Team Vikrant OP',
+    squadMembers: 'Ritik, Suraj, Manish, Adarsh',
+    placementPoints: 22,
+    killPoints: 21,
+    scorePoints: 43,
+    statusBadge: '2nd Runner-Up',
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 3,
+    eventId: 'esports-freefire',
+    eventTitle: 'Esports Arena: Free Fire Clash',
+    category: 'Esports',
+    teamOrPlayer: 'StormBreakers FF',
+    squadMembers: 'Deepak, Sahil, Nitish, Vivek',
+    placementPoints: 28,
+    killPoints: 24,
+    scorePoints: 52,
+    statusBadge: 'Booyah King',
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 4,
+    eventId: 'hackarena',
+    eventTitle: 'HackArena',
+    category: 'Coding',
+    teamOrPlayer: 'CyberKnights',
+    squadMembers: 'Aman Kumar, Rohan, Priya, Vikash',
+    placementPoints: 48,
+    killPoints: 46,
+    scorePoints: 94,
+    statusBadge: '1st Jury Score / 100',
+    updatedAt: new Date().toISOString(),
+  },
+];
+
+const SEED_GALLERY: GalleryPhotoRecord[] = [
+  {
+    id: 1,
+    title: 'GEC Sheikhpura Admin Block Illumination',
+    category: 'Campus Ceremony',
+    caption: 'Grand inauguration & main fest venue at Administrative Block, NH-333A, Mehus.',
+    imageUrl: './gecs-campus.jpg',
+    eventId: null,
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: 2,
+    title: '24H HackArena Midnight Code Sprint',
+    category: 'Coding & Hackathons',
+    caption: 'Engineering squads shipping real-time civic and agri-tech software overnight.',
+    imageUrl: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=900&q=80',
+    eventId: 'hackarena',
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: 3,
+    title: 'Track-O-Bot Line Follower Trials',
+    category: 'Robotics & Drones',
+    caption: 'PID-tuned autonomous rovers clearing sharp 90-degree arena intersections.',
+    imageUrl: 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?auto=format&fit=crop&w=900&q=80',
+    eventId: 'track-o-bot',
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: 4,
+    title: 'AeroStrike Quadcopter Derby',
+    category: 'Robotics & Drones',
+    caption: 'Precision FPV & LoS flights weaving through neon ground slaloms.',
+    imageUrl: 'https://images.unsplash.com/photo-1527977966376-1c8408f9f108?auto=format&fit=crop&w=900&q=80',
+    eventId: 'aerostrike',
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: 5,
+    title: 'BGMI & Free Fire Amphitheater Showdown',
+    category: 'Esports',
+    caption: 'Full crowd cheering Erangel & Bermuda clutch finishes live on the big screen.',
+    imageUrl: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=900&q=80',
+    eventId: 'esports-bgmi',
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: 6,
+    title: 'TechySheikhpura Twilight Celebration',
+    category: 'Campus Ceremony',
+    caption: 'Students collaborating around the tech orb during closing felicitation night.',
+    imageUrl: './footer-bg.jpg',
+    eventId: null,
+    createdAt: new Date().toISOString(),
+  },
+];
+
+const SEED_FEEDBACK: EventFeedbackRecord[] = [
+  {
+    id: 1,
+    eventId: 'hackarena',
+    eventTitle: 'HackArena',
+    studentName: 'Aman Kumar',
+    rollNo: '230101',
+    rating: 5,
+    reviewText: 'Super smooth organization, fast Wi-Fi in computing center and instant QR gate verification!',
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: 2,
+    eventId: 'track-o-bot',
+    eventTitle: 'Track-O-Bot',
+    studentName: 'Priya Ranjan',
+    rollNo: '230223',
+    rating: 5,
+    reviewText: 'Track calibration and bench testing setup was well-planned by RoboGEC team.',
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: 3,
+    eventId: 'esports-bgmi',
+    eventTitle: 'Esports Arena: BGMI Battle Royale',
+    studentName: 'Vikash Gupta',
+    rollNo: '230288',
+    rating: 5,
+    reviewText: 'Free entry with big-screen shoutcasting made the Erangel finals unforgettable!',
+    createdAt: new Date().toISOString(),
+  },
+];
+
+export function getOfflineLeaderboard(): LeaderboardEntryRecord[] {
+  try {
+    const raw = localStorage.getItem(LEADERBOARD_STORAGE_KEY);
+    if (!raw) {
+      localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(SEED_LEADERBOARD));
+      return [...SEED_LEADERBOARD];
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? (parsed as LeaderboardEntryRecord[]) : [...SEED_LEADERBOARD];
+  } catch {
+    return [...SEED_LEADERBOARD];
+  }
+}
+
+export function upsertOfflineLeaderboardEntry(input: {
+  id?: number;
+  eventId: string;
+  teamOrPlayer: string;
+  squadMembers?: string;
+  placementPoints: number;
+  killPoints: number;
+  scorePoints?: number;
+  statusBadge?: string;
+}): LeaderboardEntryRecord {
+  const entries = getOfflineLeaderboard();
+  const ev = FEST_EVENTS.find((e) => e.id === input.eventId);
+  const total = input.scorePoints ?? input.placementPoints + input.killPoints;
+  const saved: LeaderboardEntryRecord = {
+    id: input.id ?? Date.now(),
+    eventId: input.eventId,
+    eventTitle: ev?.title ?? input.eventId,
+    category: ev?.category ?? 'Tech',
+    teamOrPlayer: input.teamOrPlayer.trim(),
+    squadMembers: input.squadMembers?.trim() || null,
+    placementPoints: Math.max(0, Math.round(input.placementPoints)),
+    killPoints: Math.max(0, Math.round(input.killPoints)),
+    scorePoints: Math.max(0, Math.round(total)),
+    statusBadge: input.statusBadge?.trim() || 'Finalist',
+    updatedAt: new Date().toISOString(),
+  };
+  const next = entries.some((e) => e.id === saved.id)
+    ? entries.map((e) => (e.id === saved.id ? saved : e))
+    : [saved, ...entries];
+  next.sort((a, b) => b.scorePoints - a.scorePoints);
+  localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(next));
+  return saved;
+}
+
+export function deleteOfflineLeaderboardEntry(id: number): LeaderboardEntryRecord[] {
+  const next = getOfflineLeaderboard().filter((e) => e.id !== id);
+  localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(next));
+  return next;
+}
+
+export function getOfflineGallery(): GalleryPhotoRecord[] {
+  try {
+    const raw = localStorage.getItem(GALLERY_STORAGE_KEY);
+    if (!raw) {
+      localStorage.setItem(GALLERY_STORAGE_KEY, JSON.stringify(SEED_GALLERY));
+      return [...SEED_GALLERY];
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? (parsed as GalleryPhotoRecord[]) : [...SEED_GALLERY];
+  } catch {
+    return [...SEED_GALLERY];
+  }
+}
+
+export function createOfflineGalleryPhoto(input: {
+  title: string;
+  category: string;
+  caption: string;
+  imageUrl: string;
+  eventId?: string;
+}): GalleryPhotoRecord {
+  const current = getOfflineGallery();
+  const saved: GalleryPhotoRecord = {
+    id: Date.now(),
+    title: input.title.trim(),
+    category: input.category.trim(),
+    caption: input.caption.trim(),
+    imageUrl: input.imageUrl.trim(),
+    eventId: input.eventId || null,
+    createdAt: new Date().toISOString(),
+  };
+  localStorage.setItem(GALLERY_STORAGE_KEY, JSON.stringify([saved, ...current]));
+  return saved;
+}
+
+export function deleteOfflineGalleryPhoto(id: number): GalleryPhotoRecord[] {
+  const next = getOfflineGallery().filter((g) => g.id !== id);
+  localStorage.setItem(GALLERY_STORAGE_KEY, JSON.stringify(next));
+  return next;
+}
+
+export function getOfflineFeedback(): EventFeedbackRecord[] {
+  try {
+    const raw = localStorage.getItem(FEEDBACK_STORAGE_KEY);
+    if (!raw) {
+      localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(SEED_FEEDBACK));
+      return [...SEED_FEEDBACK];
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? (parsed as EventFeedbackRecord[]) : [...SEED_FEEDBACK];
+  } catch {
+    return [...SEED_FEEDBACK];
+  }
+}
+
+export function getOfflineFeedbackSummary(): FeedbackSummaryRecord[] {
+  const reviews = getOfflineFeedback();
+  return FEST_EVENTS.map((ev) => {
+    const matching = reviews.filter((r) => r.eventId === ev.id);
+    const avg = matching.length
+      ? Math.round((matching.reduce((s, r) => s + r.rating, 0) / matching.length) * 100) / 100
+      : 0;
+    return {
+      eventId: ev.id,
+      eventTitle: ev.title,
+      totalReviews: matching.length,
+      avgRating: avg,
+    };
+  });
+}
+
+export function submitOfflineFeedback(input: {
+  eventId: string;
+  studentName: string;
+  rollNo?: string;
+  rating: number;
+  reviewText: string;
+}): { feedback: EventFeedbackRecord; summary: FeedbackSummaryRecord[] } {
+  const current = getOfflineFeedback();
+  const ev = FEST_EVENTS.find((e) => e.id === input.eventId);
+  const saved: EventFeedbackRecord = {
+    id: Date.now(),
+    eventId: input.eventId,
+    eventTitle: ev?.title ?? input.eventId,
+    studentName: input.studentName.trim(),
+    rollNo: input.rollNo?.trim().toUpperCase() || null,
+    rating: Math.min(Math.max(Math.round(input.rating), 1), 5),
+    reviewText: input.reviewText.trim(),
+    createdAt: new Date().toISOString(),
+  };
+  localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify([saved, ...current]));
+  return { feedback: saved, summary: getOfflineFeedbackSummary() };
+}
+
+export function deleteOfflineFeedback(id: number): EventFeedbackRecord[] {
+  const next = getOfflineFeedback().filter((f) => f.id !== id);
+  localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(next));
+  return next;
+}
+
+export function bulkOfflineRegistrationCheckIn(regIds: string[], checkedIn: boolean): number {
+  const idSet = new Set(regIds);
+  let count = 0;
+  const now = checkedIn ? new Date().toISOString() : null;
+  const next = getOfflineRegistrations().map((r) => {
+    if (!idSet.has(r.regId)) return r;
+    count++;
+    return { ...r, checkedIn, checkedInAt: now };
+  });
+  localStorage.setItem(PASSES_STORAGE_KEY, JSON.stringify(next));
+  return count;
+}
+
+export function bulkOfflineTeamCheckIn(teamIds: string[], checkedIn: boolean): number {
+  const idSet = new Set(teamIds);
+  let count = 0;
+  const now = checkedIn ? new Date().toISOString() : null;
+  const next = getOfflineTeams().map((t) => {
+    if (!idSet.has(t.teamId)) return t;
+    count++;
+    return { ...t, checkedIn, checkedInAt: now };
+  });
+  localStorage.setItem(TEAMS_STORAGE_KEY, JSON.stringify(next));
+  return count;
+}
+
+export function downloadOfflineSnapshotJson(): void {
+  const snapshot = {
+    exportedAt: new Date().toISOString(),
+    schemaVersion: 12,
+    registrations: getOfflineRegistrations(),
+    teams: getOfflineTeams(),
+    inquiries: getOfflineInquiries(),
+    leaderboard: getOfflineLeaderboard(),
+    gallery: getOfflineGallery(),
+    feedback: getOfflineFeedback(),
+  };
+  const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `techysheikhpura-offline-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function restoreOfflineSnapshotJson(snapshot: Record<string, unknown>): {
+  restoredTeams: number;
+  restoredRegistrations: number;
+  restoredResults: number;
+} {
+  let restoredTeams = 0;
+  let restoredRegistrations = 0;
+
+  if (Array.isArray(snapshot.teams)) {
+    const existing = getOfflineTeams();
+    const seen = new Set(existing.map((t) => t.teamId));
+    const additions = (snapshot.teams as TeamRegistrationRecord[]).filter(
+      (t) => t && typeof t.teamId === 'string' && !seen.has(t.teamId)
+    );
+    restoredTeams = additions.length;
+    if (additions.length > 0) {
+      localStorage.setItem(TEAMS_STORAGE_KEY, JSON.stringify([...additions, ...existing]));
+    }
+  }
+
+  if (Array.isArray(snapshot.registrations)) {
+    const existing = getOfflineRegistrations();
+    const seen = new Set(existing.map((r) => r.regId));
+    const additions = (snapshot.registrations as RegistrationRecord[]).filter(
+      (r) => r && typeof r.regId === 'string' && !seen.has(r.regId)
+    );
+    restoredRegistrations = additions.length;
+    if (additions.length > 0) {
+      localStorage.setItem(PASSES_STORAGE_KEY, JSON.stringify([...additions, ...existing]));
+    }
+  }
+
+  return { restoredTeams, restoredRegistrations, restoredResults: 0 };
 }

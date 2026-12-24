@@ -2,6 +2,7 @@ import process from 'node:process';
 import { createAppServer } from './app.ts';
 import { getServerConfig } from './config/env.ts';
 import { closeDatabase, initDatabase } from './db/database.ts';
+import { closeAllLiveStreams } from './events/liveStream.ts';
 
 const config = getServerConfig();
 initDatabase();
@@ -13,6 +14,7 @@ function gracefulShutdown(signal: string): void {
   if (isShuttingDown) return;
   isShuttingDown = true;
   console.log(`[server] Received ${signal}, shutting down HTTP + SQLite cleanly...`);
+  closeAllLiveStreams();
   server.close(() => {
     closeDatabase();
     process.exit(0);

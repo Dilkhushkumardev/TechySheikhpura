@@ -402,8 +402,8 @@ describe('TechySheikhpura Backend API & SQLite Integration', () => {
     }>('/api/admin/db/stats', { headers: bearerHeaders });
     assert.equal(dbStats.status, 200);
     assert.equal(dbStats.data.dbStats.integrityCheck, 'ok');
-    assert.equal(dbStats.data.dbStats.schemaVersion, 11);
-    assert.equal(Object.keys(dbStats.data.dbStats.tableCounts).length, 19);
+    assert.equal(dbStats.data.dbStats.schemaVersion, 12);
+    assert.equal(Object.keys(dbStats.data.dbStats.tableCounts).length, 23);
 
     const optimizeRes = await apiJson<{ ok: boolean }>('/api/admin/db/optimize', {
       method: 'POST',
@@ -745,11 +745,11 @@ describe('TechySheikhpura Backend API & SQLite Integration', () => {
       };
     }>('/api/health/db');
     assert.equal(dbHealth.status, 200);
-    assert.equal(dbHealth.data.diagnostics.schemaVersion, 11);
+    assert.equal(dbHealth.data.diagnostics.schemaVersion, 12);
     assert.equal(dbHealth.data.diagnostics.foreignKeyViolations, 0);
     assert.ok(dbHealth.data.diagnostics.tableCounts.team_members >= 2);
     assert.ok(dbHealth.data.diagnostics.indexCount >= 20);
-    assert.ok(dbHealth.data.diagnostics.viewCount >= 6);
+    assert.ok(dbHealth.data.diagnostics.viewCount >= 7);
     assert.ok(dbHealth.data.diagnostics.triggerCount >= 8);
 
     // 5. Optimize endpoint runs ANALYZE + PRAGMA optimize + WAL checkpoint
@@ -770,5 +770,160 @@ describe('TechySheikhpura Backend API & SQLite Integration', () => {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${authRes.data.token}` },
     });
+  });
+
+  it('v12 community endpoints: leaderboard, gallery, feedback, scoped coordinator PIN, bulk check-in, JSON export/restore, and SSE stream', async () => {
+    const lbPublic = await apiJson<{ leaderboard: { eventId: string; scorePoints: number }[] }>('/api/leaderboard');
+    assert.equal(lbPublic.status, 200);
+    assert.ok(lbPublic.data.leaderboard.length >= 5);
+
+    const galleryPublic = await apiJson<{ gallery: { id: number; category: string }[] }>('/api/gallery');
+    assert.equal(galleryPublic.status, 200);
+    assert.ok(galleryPublic.data.gallery.length >= 6);
+
+    const feedbackSubmit = await apiJson<{
+      feedback: { id: number; rating: number; eventId: string };
+      summary: { eventId: string; totalReviews: number; avgRating: number }[];
+    }>('/api/feedback', {
+      method: 'POST',
+      body: JSON.stringify({
+        eventId: 'hackarena',
+        studentName: 'Riya Kumari',
+        rollNo: '23105147099',
+        rating: 5,
+        reviewText: 'Super clean registration and fast QR badge check!',
+      }),
+    });
+    assert.equal(feedbackSubmit.status, 201);
+    assert.equal(feedbackSubmit.data.feedback.rating, 5);
+    assert.ok(feedbackSubmit.data.summary.some((s) => s.eventId === 'hackarena' && s.totalReviews >= 1));
+
+    const organizerAuth = await apiJson<{ token: string; role: string }>('/api/admin/auth', {
+      method: 'POST',
+      body: JSON.stringify({ pin: 'TESTPIN99' }),
+    });
+    assert.equal(organizerAuth.status, 200);
+    assert.equal(organizerAuth.data.role, 'organizer');
+    const orgHeaders = { Authorization: `Bearer ${organizerAuth.data.token}` };
+
+    // Issue scoped Coordinator PIN for esports-bgmi only
+    const coordCreate = await apiJson<{ coordinatorKey: { id: number; eventId: string } }>('/api/admin/coordinators', {
+      method: 'POST',
+      headers: orgHeaders,
+      body: JSON.stringify({ label: 'BGMI Desk Lead', eventId: 'esports-bgmi', pin: 'BGMI2026' }),
+    });
+    assert.equal(coordCreate.status, 201);
+
+    const coordLogin = await apiJson<{ token: string; role: string; eventScope: string }>('/api/admin/auth', {
+      method: 'POST',
+      body: JSON.stringify({ pin: 'BGMI2026' }),
+    });
+    assert.equal(coordLogin.status, 200);
+    assert.equal(coordLogin.data.role, 'coordinator');
+    assert.equal(coordLogin.data.eventScope, 'esports-bgmi');
+    const coordHeaders = { Authorization: `Bearer ${coordLogin.data.token}` };
+
+    // Coordinator can post esports-bgmi leaderboard point, but gets 403 for hackarena or organizer-only audit log
+    const allowedLb = await apiJson<{ entry: { id: number; scorePoints: number } }>('/api/admin/leaderboard', {
+      method: 'POST',
+      headers: coordHeaders,
+      body: JSON.stringify({
+        eventId: 'esports-bgmi',
+        teamOrPlayer: 'Scoped Squad QA',
+        placementPoints: 15,
+        killPoints: 12,
+        statusBadge: 'Verified Match',
+      }),
+    });
+    assert.equal(allowedLb.status, 201);
+    assert.equal(allowedLb.data.entry.scorePoints, 27);
+
+    const deniedLb = await apiJson<{ error: string }>('/api/admin/leaderboard', {
+      method: 'POST',
+      headers: coordHeaders,
+      body: JSON.stringify({
+        eventId: 'hackarena',
+        teamOrPlayer: 'Unauthorized Track',
+        placementPoints: 10,
+        killPoints: 10,
+      }),
+    });
+    assert.equal(deniedLb.status, 403);
+
+    const deniedAudit = await apiJson<{ error: string }>('/api/admin/audit', {
+      headers: coordHeaders,
+    });
+    assert.equal(deniedAudit.status, 403);
+
+    // Cleanup coordinator leaderboard entry & key via organizer
+    await apiJson(`/api/admin/leaderboard/${allowedLb.data.entry.id}`, {
+      method: 'DELETE',
+      headers: orgHeaders,
+    });
+    await apiJson(`/api/admin/coordinators/${coordCreate.data.coordinatorKey.id}`, {
+      method: 'DELETE',
+      headers: orgHeaders,
+    });
+
+    // Bulk check-in for teams
+    const bulkTeamsRes = await apiJson<{ updatedCount: number; checkedIn: boolean }>('/api/admin/teams/bulk-checkin', {
+      method: 'POST',
+      headers: orgHeaders,
+      body: JSON.stringify({ teamIds: ['TS26-TEAM-101'], checkedIn: true }),
+    });
+    assert.equal(bulkTeamsRes.status, 200);
+    assert.equal(bulkTeamsRes.data.updatedCount, 1);
+
+    // JSON export + non-destructive restore
+    const exportJson = await apiJson<{ schemaVersion: number; teams: unknown[]; registrations: unknown[] }>(
+      '/api/admin/db/export.json',
+      { headers: orgHeaders }
+    );
+    assert.equal(exportJson.status, 200);
+    assert.equal(exportJson.data.schemaVersion, 12);
+
+    const restoreRes = await apiJson<{ ok: boolean; restoredTeams: number }>('/api/admin/db/restore.json', {
+      method: 'POST',
+      headers: orgHeaders,
+      body: JSON.stringify({
+        teams: [
+          {
+            teamId: 'TS26-TEAM-RESTORE-1',
+            teamName: 'Restored Pioneers',
+            eventId: 'hackarena',
+            eventTitle: 'HackArena',
+            leaderName: 'Restored Lead',
+            leaderRoll: '23105147888',
+            leaderEmail: 'restored.lead@gecsheikhpura.ac.in',
+            leaderPhone: '9876543999',
+            branch: 'CSE',
+            year: '3rd Year',
+            members: [],
+            status: 'confirmed',
+            checkedIn: false,
+          },
+        ],
+      }),
+    });
+    assert.equal(restoreRes.status, 200);
+    assert.equal(restoreRes.data.restoredTeams, 1);
+
+    // Clean up restored team
+    await apiJson('/api/admin/teams/TS26-TEAM-RESTORE-1', {
+      method: 'DELETE',
+      headers: orgHeaders,
+    });
+
+    // SSE real-time stream handshake test
+    const controller = new AbortController();
+    const sseResp = await fetch(`${baseUrl}/api/stream`, { signal: controller.signal });
+    assert.equal(sseResp.status, 200);
+    assert.match(sseResp.headers.get('content-type') || '', /text\/event-stream/i);
+    const reader = sseResp.body?.getReader();
+    assert.ok(reader);
+    const firstChunk = await reader.read();
+    const decoded = new TextDecoder().decode(firstChunk.value);
+    assert.match(decoded, /event:\s*connected/);
+    controller.abort();
   });
 });

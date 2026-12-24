@@ -1,15 +1,31 @@
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { X, CheckCircle2, Ticket, Users } from 'lucide-react';
+import {
+  CalendarPlus,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  MapPin,
+  Ticket,
+  Users,
+  X,
+} from 'lucide-react';
 import type { FestEvent } from '../../data/techySheikhpuraData';
+import { buildGoogleCalendarUrl, downloadEventIcs } from '../../utils/calendarIcs';
 
 interface EventDetailModalProps {
   event: FestEvent | null;
   onClose: () => void;
   onRegister: (eventId: string) => void;
+  onOpenCampusMap?: (venue: string) => void;
 }
 
-export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event, onClose, onRegister }) => {
+export const EventDetailModal: React.FC<EventDetailModalProps> = ({
+  event,
+  onClose,
+  onRegister,
+  onOpenCampusMap,
+}) => {
   useEffect(() => {
     if (!event) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -82,6 +98,19 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event, onClo
               <strong className="text-white font-bold block truncate" title={event.venue}>
                 {event.venue}
               </strong>
+              {onOpenCampusMap && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenCampusMap(event.venue);
+                  }}
+                  className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400 hover:text-emerald-300 underline-offset-2 hover:underline"
+                >
+                  <MapPin className="w-3 h-3" />
+                  <span>Locate on Map</span>
+                </button>
+              )}
             </div>
 
             <div>
@@ -128,6 +157,34 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event, onClo
                   <span>{c.name} — {c.contact}</span>
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* Add to Calendar (.ics + Google Calendar) */}
+          <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <span className="text-[10px] uppercase text-slate-400 font-semibold flex items-center gap-1.5">
+              <CalendarPlus className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Save Event Reminder</span>
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => downloadEventIcs(event)}
+                className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 hover:text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <Download className="w-3 h-3 text-fuchsia-400" />
+                <span>Download .ICS</span>
+              </button>
+              <a
+                href={buildGoogleCalendarUrl(event)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 hover:text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <CalendarPlus className="w-3 h-3" />
+                <span>Google Calendar</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
             </div>
           </div>
         </div>

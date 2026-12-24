@@ -7,12 +7,14 @@ import {
   CheckCircle2,
   Database,
   Download,
+  Flame,
   HelpCircle,
   History,
   Loader2,
   Lock,
   LogOut,
   MessageSquare,
+  Printer,
   QrCode,
   RefreshCw,
   Save,
@@ -23,10 +25,16 @@ import {
   Ticket,
   Trash2,
   Trophy,
+  Upload,
   Users,
 } from 'lucide-react';
 import { TechyLogo } from '../components/techy/TechyLogo';
 import { QrGateScannerModal } from '../components/techy/QrGateScannerModal';
+import {
+  CoordinatorPinsPanel,
+  LiveOpsManagerPanel,
+} from '../components/techy/AdminOperationsPanels';
+import { openPrintableAttendanceSheet } from '../utils/attendancePrint';
 import {
   FEST_EVENTS,
   FEST_INFO,
@@ -37,6 +45,8 @@ import {
 } from '../data/techySheikhpuraData';
 import {
   ApiError,
+  bulkCheckInRegistrations,
+  bulkCheckInTeams,
   createAdminAnnouncement,
   createAdminClub,
   createAdminEvent,
@@ -55,10 +65,12 @@ import {
   deleteAdminScheduleItem,
   deleteAdminTeamRegistration,
   downloadDatabaseBackup,
+  downloadDatabaseJsonSnapshot,
   downloadRegistrationsCsv,
   downloadTeamsCsv,
   fetchAdminDashboard,
   optimizeAdminDatabase,
+  restoreDatabaseJsonSnapshot,
   toggleAdminAnnouncement,
   toggleRegistrationCheckIn,
   toggleTeamRegistrationCheckIn,
@@ -76,10 +88,14 @@ import {
 } from '../services/api';
 import {
   buildOfflineDashboardData,
+  bulkOfflineRegistrationCheckIn,
+  bulkOfflineTeamCheckIn,
   deleteOfflineRegistration,
   deleteOfflineTeam,
   downloadOfflineRegistrationsCsv,
+  downloadOfflineSnapshotJson,
   downloadOfflineTeamsCsv,
+  restoreOfflineSnapshotJson,
   setOfflineTeamStatus,
   toggleOfflineRegistrationCheckIn,
   toggleOfflineTeamCheckIn,
@@ -104,6 +120,7 @@ type ConsoleTab =
   | 'schedule'
   | 'faqs'
   | 'community'
+  | 'liveops'
   | 'settings'
   | 'audit';
 
@@ -356,6 +373,7 @@ const DatabaseHealthPanel: React.FC<{
 }> = ({ dbStats, token, onOptimized, onError }) => {
   const [downloading, setDownloading] = useState(false);
   const [optimizing, setOptimizing] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [optNotice, setOptNotice] = useState<string | null>(null);
   const isOfflineToken = token.startsWith('offline-');
 
@@ -367,6 +385,43 @@ const DatabaseHealthPanel: React.FC<{
       onError(err instanceof Error ? err.message : 'Failed to export SQLite backup');
     } finally {
       setDownloading(false);
+    }
+  };
+
+  const handleJsonExport = async () => {
+    if (isOfflineToken) {
+      downloadOfflineSnapshotJson();
+      setOptNotice('Exported complete JSON snapshot from local storage.');
+      return;
+    }
+    try {
+      await downloadDatabaseJsonSnapshot(token);
+      setOptNotice('Exported SQLite JSON backup snapshot.');
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Failed to export JSON snapshot');
+    }
+  };
+
+  const handleJsonRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setRestoring(true);
+    setOptNotice(null);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as Record<string, unknown>;
+      const res = isOfflineToken
+        ? restoreOfflineSnapshotJson(parsed)
+        : await restoreDatabaseJsonSnapshot(token, parsed);
+      setOptNotice(
+        `Restored ${res.restoredTeams} teams, ${res.restoredRegistrations} passes, ${res.restoredResults} results safely (existing records preserved).`
+      );
+      await onOptimized();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Invalid JSON backup snapshot file');
+    } finally {
+      setRestoring(false);
     }
   };
 
@@ -394,28 +449,43 @@ const DatabaseHealthPanel: React.FC<{
             {dbStats.sqliteVersion ? ` • v${dbStats.sqliteVersion}` : ''})
           </span>
         </div>
-        {!isOfflineToken && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void handleOptimize()}
-              disabled={optimizing}
-              className="px-3.5 py-2 rounded-xl bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-400/40 text-fuchsia-200 font-mono font-bold inline-flex items-center gap-1.5 transition-all"
-            >
-              {optimizing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-              <span>Optimize &amp; Checkpoint</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleBackup()}
-              disabled={downloading}
-              className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-mono font-bold inline-flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.15)] transition-all"
-            >
-              {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-              <span>Download .db Backup</span>
-            </button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleJsonExport()}
+            className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 font-mono font-bold inline-flex items-center gap-1.5 transition-all"
+          >
+            <Download className="w-3.5 h-3.5 text-fuchsia-300" />
+            <span>Export JSON</span>
+          </button>
+          <label className="cursor-pointer px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 font-mono font-bold inline-flex items-center gap-1.5 transition-all">
+            {restoring ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+            <span>Restore JSON</span>
+            <input type="file" accept="application/json,.json" className="hidden" onChange={handleJsonRestoreFile} />
+          </label>
+          {!isOfflineToken && (
+            <>
+              <button
+                type="button"
+                onClick={() => void handleOptimize()}
+                disabled={optimizing}
+                className="px-3.5 py-2 rounded-xl bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-400/40 text-fuchsia-200 font-mono font-bold inline-flex items-center gap-1.5 transition-all"
+              >
+                {optimizing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                <span>Optimize &amp; Checkpoint</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBackup()}
+                disabled={downloading}
+                className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-mono font-bold inline-flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.15)] transition-all"
+              >
+                {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                <span>Download .db Backup</span>
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {optNotice && (
@@ -992,6 +1062,8 @@ export const AdminDashboardPage: React.FC = () => {
   const [passFilter, setPassFilter] = useState('All');
   const [teamSearch, setTeamSearch] = useState('');
   const [teamEventFilter, setTeamEventFilter] = useState('All');
+  const [selectedRegIds, setSelectedRegIds] = useState<string[]>([]);
+  const [selectedTeamIds, setSelectedTeamIds] = useState<string[]>([]);
   const [scannerOpen, setScannerOpen] = useState(false);
 
   // New event form state
@@ -1027,6 +1099,12 @@ export const AdminDashboardPage: React.FC = () => {
     try {
       const data = await fetchAdminDashboard(token);
       setDashboard(data);
+      if (data.session?.role === 'coordinator') {
+        setTeamEventFilter(data.session.eventScope || 'All');
+        setActiveTab((prev) =>
+          prev === 'teams' || prev === 'community' || prev === 'liveops' ? prev : 'teams'
+        );
+      }
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         sessionStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -1053,6 +1131,12 @@ export const AdminDashboardPage: React.FC = () => {
         if (!cancelled) {
           setActionError(null);
           setDashboard(data);
+          if (data.session?.role === 'coordinator') {
+            setTeamEventFilter(data.session.eventScope || 'All');
+            setActiveTab((prev) =>
+              prev === 'teams' || prev === 'community' || prev === 'liveops' ? prev : 'teams'
+            );
+          }
         }
       })
       .catch((err) => {
@@ -1126,6 +1210,40 @@ export const AdminDashboardPage: React.FC = () => {
       await loadDashboard(authToken);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to update check-in status');
+    }
+  };
+
+  const handleBulkRegCheckIn = async (checkedIn: boolean) => {
+    if (selectedRegIds.length === 0) return;
+    if (isOfflineMode) {
+      bulkOfflineRegistrationCheckIn(selectedRegIds, checkedIn);
+      setSelectedRegIds([]);
+      setDashboard(buildOfflineDashboardData());
+      return;
+    }
+    try {
+      await bulkCheckInRegistrations(authToken, selectedRegIds, checkedIn);
+      setSelectedRegIds([]);
+      await loadDashboard(authToken);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed bulk pass check-in');
+    }
+  };
+
+  const handleBulkTeamCheckIn = async (checkedIn: boolean) => {
+    if (selectedTeamIds.length === 0) return;
+    if (isOfflineMode) {
+      bulkOfflineTeamCheckIn(selectedTeamIds, checkedIn);
+      setSelectedTeamIds([]);
+      setDashboard(buildOfflineDashboardData());
+      return;
+    }
+    try {
+      await bulkCheckInTeams(authToken, selectedTeamIds, checkedIn);
+      setSelectedTeamIds([]);
+      await loadDashboard(authToken);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed bulk team check-in');
     }
   };
 
@@ -1574,6 +1692,21 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         )}
 
+        {dashboard?.session?.role === 'coordinator' && (
+          <div className="p-3.5 rounded-2xl bg-fuchsia-500/15 border border-fuchsia-400/40 text-fuchsia-200 text-xs font-mono flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-fuchsia-300 shrink-0" />
+              <span>
+                <strong>Scoped Coordinator Desk ({dashboard.session.label}):</strong> Active access limited to event track{' '}
+                <strong className="text-white">{dashboard.session.eventScope}</strong> (Squads, Results, Scoreboard &amp; Attendance).
+              </span>
+            </div>
+            <span className="px-2.5 py-1 rounded-md bg-fuchsia-500/25 border border-fuchsia-400/40 text-[10px] font-bold uppercase">
+              Coordinator Mode
+            </span>
+          </div>
+        )}
+
         {dashboard && (
           <>
             {/* KPI Summary Cards with Cyber Neon Accents */}
@@ -1709,17 +1842,20 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-2 border-b border-white/10 font-mono text-xs no-scrollbar">
               {(
                 [
-                  { id: 'registrations', label: 'Passes', count: dashboard.registrations.length, icon: Ticket },
-                  { id: 'teams', label: 'Teams', count: (dashboard.teams || []).length, icon: Users },
-                  { id: 'inquiries', label: 'Helpdesk', count: dashboard.inquiries.length, icon: MessageSquare },
-                  { id: 'events', label: 'Events', count: dashboard.events.length, icon: Trophy },
-                  { id: 'schedule', label: 'Schedule', count: dashboard.schedule.length, icon: CalendarPlus },
-                  { id: 'faqs', label: 'FAQs', count: dashboard.faqs.length, icon: HelpCircle },
-                  { id: 'community', label: 'Notices', count: `${dashboard.announcements.length}/${dashboard.results.length}`, icon: Bell },
-                  { id: 'settings', label: 'Settings & DB', count: dashboard.passes.length, icon: Settings },
-                  { id: 'audit', label: 'Audit', count: dashboard.auditLogs.length, icon: History },
+                  { id: 'registrations', label: 'Passes', count: dashboard.registrations.length, icon: Ticket, coord: false },
+                  { id: 'teams', label: 'Teams', count: (dashboard.teams || []).length, icon: Users, coord: true },
+                  { id: 'inquiries', label: 'Helpdesk', count: dashboard.inquiries.length, icon: MessageSquare, coord: false },
+                  { id: 'events', label: 'Events', count: dashboard.events.length, icon: Trophy, coord: false },
+                  { id: 'schedule', label: 'Schedule', count: dashboard.schedule.length, icon: CalendarPlus, coord: false },
+                  { id: 'faqs', label: 'FAQs', count: dashboard.faqs.length, icon: HelpCircle, coord: false },
+                  { id: 'community', label: 'Notices', count: `${dashboard.announcements.length}/${dashboard.results.length}`, icon: Bell, coord: true },
+                  { id: 'liveops', label: 'Scoreboard & Photos', count: `${(dashboard.leaderboard || []).length}/${(dashboard.gallery || []).length}`, icon: Flame, coord: true },
+                  { id: 'settings', label: 'Settings & DB', count: dashboard.passes.length, icon: Settings, coord: false },
+                  { id: 'audit', label: 'Audit', count: dashboard.auditLogs.length, icon: History, coord: false },
                 ] as const
-              ).map((tab) => {
+              )
+                .filter((tab) => dashboard.session?.role !== 'coordinator' || tab.coord)
+                .map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
                 return (
@@ -1779,15 +1915,50 @@ export const AdminDashboardPage: React.FC = () => {
                     </select>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => void handleExportCsv()}
-                    disabled={dashboard.registrations.length === 0}
-                    className="px-4 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 hover:border-emerald-400 text-emerald-300 text-xs font-mono font-bold inline-flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.12)] disabled:opacity-50 transition-all"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>Export CSV ({dashboard.registrations.length})</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {selectedRegIds.length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void handleBulkRegCheckIn(true)}
+                          className="px-3.5 py-2.5 rounded-xl bg-emerald-500 text-black text-xs font-mono font-bold hover:opacity-95"
+                        >
+                          Check In Selected ({selectedRegIds.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleBulkRegCheckIn(false)}
+                          className="px-3.5 py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-mono font-bold"
+                        >
+                          Revoke ({selectedRegIds.length})
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openPrintableAttendanceSheet({
+                          eventTitle: passFilter === 'All' ? 'All Pass Delegates' : passFilter,
+                          teams: [],
+                          registrations: filteredRegistrations,
+                        })
+                      }
+                      disabled={filteredRegistrations.length === 0}
+                      className="px-3.5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 text-xs font-mono font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <Printer className="w-4 h-4 text-fuchsia-300" />
+                      <span>Print Attendance</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleExportCsv()}
+                      disabled={dashboard.registrations.length === 0}
+                      className="px-4 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 hover:border-emerald-400 text-emerald-300 text-xs font-mono font-bold inline-flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.12)] disabled:opacity-50 transition-all"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Export CSV ({dashboard.registrations.length})</span>
+                    </button>
+                  </div>
                 </div>
 
                 {filteredRegistrations.length === 0 ? (
@@ -1800,6 +1971,22 @@ export const AdminDashboardPage: React.FC = () => {
                     <table className="w-full text-left text-xs font-mono">
                       <thead className="bg-white/[0.04] text-slate-300 uppercase text-[10px] tracking-wider border-b border-white/10">
                         <tr>
+                          <th className="p-3.5 w-8">
+                            <input
+                              type="checkbox"
+                              aria-label="Select all visible passes"
+                              checked={
+                                filteredRegistrations.length > 0 &&
+                                filteredRegistrations.every((r) => selectedRegIds.includes(r.regId))
+                              }
+                              onChange={(e) =>
+                                setSelectedRegIds(
+                                  e.target.checked ? filteredRegistrations.map((r) => r.regId) : []
+                                )
+                              }
+                              className="accent-fuchsia-500"
+                            />
+                          </th>
                           <th className="p-3.5">Reg ID</th>
                           <th className="p-3.5">Student &amp; Roll</th>
                           <th className="p-3.5">Branch / Year</th>
@@ -1812,6 +1999,21 @@ export const AdminDashboardPage: React.FC = () => {
                       <tbody className="divide-y divide-white/5">
                         {filteredRegistrations.map((reg) => (
                           <tr key={reg.regId} className="hover:bg-gradient-to-r hover:from-fuchsia-500/5 hover:via-purple-500/5 hover:to-transparent transition-colors">
+                            <td className="p-3.5">
+                              <input
+                                type="checkbox"
+                                aria-label={`Select ${reg.regId}`}
+                                checked={selectedRegIds.includes(reg.regId)}
+                                onChange={(e) =>
+                                  setSelectedRegIds((prev) =>
+                                    e.target.checked
+                                      ? [...prev, reg.regId]
+                                      : prev.filter((id) => id !== reg.regId)
+                                  )
+                                }
+                                className="accent-fuchsia-500"
+                              />
+                            </td>
                             <td className="p-3.5 whitespace-nowrap">
                               <span className="px-2 py-1 rounded-md bg-fuchsia-500/15 border border-fuchsia-500/30 text-fuchsia-300 font-bold font-mono text-[11px]">
                                 {reg.regId}
@@ -1899,15 +2101,58 @@ export const AdminDashboardPage: React.FC = () => {
                     </select>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => void handleExportTeamsCsv()}
-                    disabled={!dashboard.teams || dashboard.teams.length === 0}
-                    className="px-4 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 hover:border-emerald-400 text-emerald-300 text-xs font-mono font-bold inline-flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.12)] disabled:opacity-50 transition-all"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>Export Teams CSV ({dashboard.teams?.length ?? 0})</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {selectedTeamIds.length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void handleBulkTeamCheckIn(true)}
+                          className="px-3.5 py-2.5 rounded-xl bg-emerald-500 text-black text-xs font-mono font-bold hover:opacity-95"
+                        >
+                          Check In Selected ({selectedTeamIds.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleBulkTeamCheckIn(false)}
+                          className="px-3.5 py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-mono font-bold"
+                        >
+                          Revoke ({selectedTeamIds.length})
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const selectedEvTitle =
+                          teamEventFilter === 'All'
+                            ? 'All Events'
+                            : (dashboard.events.find((e) => e.id === teamEventFilter)?.title ?? teamEventFilter);
+                        const matchingSolo = dashboard.registrations.filter(
+                          (r) => teamEventFilter === 'All' || r.eventId === teamEventFilter
+                        );
+                        openPrintableAttendanceSheet({
+                          eventTitle: selectedEvTitle,
+                          teams: filteredTeams,
+                          registrations: matchingSolo,
+                        });
+                      }}
+                      className="px-3.5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 text-xs font-mono font-bold inline-flex items-center gap-1.5"
+                    >
+                      <Printer className="w-4 h-4 text-fuchsia-300" />
+                      <span>Print Attendance Sheet</span>
+                    </button>
+                    {dashboard.session?.role !== 'coordinator' && (
+                      <button
+                        type="button"
+                        onClick={() => void handleExportTeamsCsv()}
+                        disabled={!dashboard.teams || dashboard.teams.length === 0}
+                        className="px-4 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 hover:border-emerald-400 text-emerald-300 text-xs font-mono font-bold inline-flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.12)] disabled:opacity-50 transition-all"
+                      >
+                        <Download className="w-4 h-4" />
+                        <span>Export Teams CSV ({dashboard.teams?.length ?? 0})</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {filteredTeams.length === 0 ? (
@@ -1920,6 +2165,22 @@ export const AdminDashboardPage: React.FC = () => {
                     <table className="w-full text-left text-xs font-mono">
                       <thead className="bg-white/[0.04] text-slate-300 uppercase text-[10px] tracking-wider border-b border-white/10">
                         <tr>
+                          <th className="p-3.5 w-8">
+                            <input
+                              type="checkbox"
+                              aria-label="Select all visible teams"
+                              checked={
+                                filteredTeams.length > 0 &&
+                                filteredTeams.every((t) => selectedTeamIds.includes(t.teamId))
+                              }
+                              onChange={(e) =>
+                                setSelectedTeamIds(
+                                  e.target.checked ? filteredTeams.map((t) => t.teamId) : []
+                                )
+                              }
+                              className="accent-fuchsia-500"
+                            />
+                          </th>
                           <th className="p-3.5">Team ID &amp; Name</th>
                           <th className="p-3.5">Event Track</th>
                           <th className="p-3.5">Leader Details</th>
@@ -1932,6 +2193,21 @@ export const AdminDashboardPage: React.FC = () => {
                       <tbody className="divide-y divide-white/5">
                         {filteredTeams.map((team) => (
                           <tr key={team.teamId} className="hover:bg-gradient-to-r hover:from-purple-500/5 hover:via-fuchsia-500/5 hover:to-transparent transition-colors">
+                            <td className="p-3.5">
+                              <input
+                                type="checkbox"
+                                aria-label={`Select ${team.teamId}`}
+                                checked={selectedTeamIds.includes(team.teamId)}
+                                onChange={(e) =>
+                                  setSelectedTeamIds((prev) =>
+                                    e.target.checked
+                                      ? [...prev, team.teamId]
+                                      : prev.filter((id) => id !== team.teamId)
+                                  )
+                                }
+                                className="accent-fuchsia-500"
+                              />
+                            </td>
                             <td className="p-3.5 whitespace-nowrap">
                               <span className="block text-white font-bold font-sans text-sm">{team.teamName}</span>
                               <span className="inline-block mt-0.5 px-2 py-0.5 rounded bg-fuchsia-500/15 border border-fuchsia-500/30 text-[10px] text-fuchsia-300 font-mono">
@@ -2390,8 +2666,29 @@ export const AdminDashboardPage: React.FC = () => {
                 clubs={dashboard.clubs}
                 organizers={dashboard.organizers}
                 results={dashboard.results}
-                events={dashboard.events}
+                events={
+                  dashboard.session?.eventScope
+                    ? dashboard.events.filter((e) => e.id === dashboard.session?.eventScope)
+                    : dashboard.events
+                }
                 token={authToken}
+                onSaved={() => loadDashboard(authToken)}
+                onError={setActionError}
+              />
+            )}
+
+            {/* Tab 6b: Scoreboard Points, Photo Gallery & 5-Star Feedback */}
+            {activeTab === 'liveops' && (
+              <LiveOpsManagerPanel
+                events={dashboard.events}
+                leaderboard={dashboard.leaderboard ?? []}
+                gallery={dashboard.gallery ?? []}
+                feedback={dashboard.feedback ?? []}
+                feedbackSummary={dashboard.feedbackSummary ?? []}
+                token={authToken}
+                isOfflineMode={isOfflineMode}
+                isCoordinator={dashboard.session?.role === 'coordinator'}
+                eventScope={dashboard.session?.eventScope}
                 onSaved={() => loadDashboard(authToken)}
                 onError={setActionError}
               />
@@ -2400,6 +2697,13 @@ export const AdminDashboardPage: React.FC = () => {
             {/* Tab 7: Fest Settings, Pass Tiers & Database Diagnostics */}
             {activeTab === 'settings' && (
               <div className="space-y-6">
+                <CoordinatorPinsPanel
+                  coordinatorKeys={dashboard.coordinatorKeys ?? []}
+                  events={dashboard.events}
+                  token={authToken}
+                  onSaved={() => loadDashboard(authToken)}
+                  onError={setActionError}
+                />
                 {dashboard.eventOverview && dashboard.eventOverview.length > 0 && (
                   <div className="p-5 rounded-2xl bg-gradient-to-b from-[#10081c] via-[#080511] to-[#040208] border border-fuchsia-500/30 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono font-bold uppercase tracking-wider text-fuchsia-300">

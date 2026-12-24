@@ -5,7 +5,7 @@ import path from 'node:path';
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { getServerConfig } from '../config/env.ts';
-import { computePassVerifyCode } from '../middleware/auth.ts';
+import { computePassVerifyCode, hashCoordinatorPin } from '../middleware/auth.ts';
 import {
   FEST_CLUBS,
   FEST_EVENTS,
@@ -186,6 +186,56 @@ export interface EventResultRecord {
   rollNo: string | null;
   prize: string;
   announcedAt: string;
+}
+
+export interface LeaderboardEntryRecord {
+  id: number;
+  eventId: string;
+  eventTitle: string;
+  teamOrPlayer: string;
+  squadMembers: string | null;
+  placementPoints: number;
+  killPoints: number;
+  scorePoints: number;
+  statusBadge: string;
+  updatedAt: string;
+}
+
+export interface GalleryPhotoRecord {
+  id: number;
+  title: string;
+  category: string;
+  caption: string;
+  imageUrl: string;
+  eventId: string | null;
+  createdAt: string;
+}
+
+export interface EventFeedbackRecord {
+  id: number;
+  eventId: string;
+  eventTitle: string;
+  studentName: string;
+  rollNo: string | null;
+  rating: number;
+  reviewText: string;
+  createdAt: string;
+}
+
+export interface FeedbackSummaryRecord {
+  eventId: string;
+  eventTitle: string;
+  totalReviews: number;
+  avgRating: number;
+}
+
+export interface CoordinatorKeyRecord {
+  id: number;
+  label: string;
+  eventId: string;
+  eventTitle: string;
+  isActive: boolean;
+  createdAt: string;
 }
 
 export interface DatabaseDiagnostics {
@@ -550,7 +600,136 @@ function seedFestData(db: DatabaseSync): void {
       syncTeamMembersRows(db, 'TS26-TEAM-101');
       syncTeamMembersRows(db, 'TS26-TEAM-102');
     }
+
+    seedCommunityEnhancements(db);
   });
+}
+
+function seedCommunityEnhancements(db: DatabaseSync): void {
+  const hasEvents = asNumber(
+    (db.prepare('SELECT COUNT(*) AS count FROM events').get() as SqlRow | undefined)?.count
+  );
+  if (hasEvents === 0) return;
+
+  const lbCount = asNumber(
+    (db.prepare('SELECT COUNT(*) AS count FROM leaderboard_entries').get() as SqlRow | undefined)?.count
+  );
+  if (lbCount === 0) {
+    const insertLb = db.prepare(`
+      INSERT INTO leaderboard_entries (
+        event_id, team_or_player, squad_members, placement_points, kill_points, score_points, status_badge, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    const initialLb: [string, string, string, number, number, number, string, number][] = [
+      ['esports-bgmi', 'AlphaX Esports', 'Vikash, Sameer, Rahul, Ankit', 30, 26, 56, 'WWCD Champion', 1],
+      ['esports-bgmi', 'Team Vikrant OP', 'Ritik, Suraj, Manish, Adarsh', 22, 21, 43, '2nd Runner-Up', 2],
+      ['esports-bgmi', 'GECS Dominators', 'Aman, Kunal, Deepak, Rohit', 18, 17, 35, '3rd Place', 3],
+      ['esports-bgmi', 'Sheikhpura Rushers', 'Ravi, Abhishek, Sonu, Vicky', 14, 15, 29, 'Top 4 Finalist', 4],
+      ['esports-freefire', 'StormBreakers FF', 'Deepak, Sahil, Nitish, Vivek', 28, 24, 52, 'Booyah King', 1],
+      ['esports-freefire', 'Bengal Tigers GECS', 'Harsh, Raj, Rohan, Sagar', 20, 18, 38, 'Runner-Up', 2],
+      ['esports-freefire', 'Phoenix Squad', 'Aryan, Shivam, Vivek, Gaurav', 16, 14, 30, '3rd Place', 3],
+      ['hackarena', 'CyberKnights', 'Aman Kumar, Rohan, Priya, Vikash', 48, 46, 94, '1st Jury Score / 100', 1],
+      ['hackarena', 'BiharStack Builders', 'Sneha, Kavita, Manish', 45, 42, 87, '2nd Jury Score / 100', 2],
+      ['hackarena', 'AgriPulse AI', 'Surya, Kajal, Ankit', 41, 40, 81, '3rd Jury Score / 100', 3],
+    ];
+    for (const row of initialLb) {
+      insertLb.run(...row);
+    }
+  }
+
+  const galleryCount = asNumber(
+    (db.prepare('SELECT COUNT(*) AS count FROM gallery_photos').get() as SqlRow | undefined)?.count
+  );
+  if (galleryCount === 0) {
+    const insertGallery = db.prepare(`
+      INSERT INTO gallery_photos (title, category, caption, image_url, event_id, sort_order)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `);
+    const photos: [string, string, string, string, string | null, number][] = [
+      [
+        'GEC Sheikhpura Admin Block Illumination',
+        'Campus Ceremony',
+        'Grand inauguration & main fest venue at Administrative Block, NH-333A, Mehus.',
+        './gecs-campus.jpg',
+        null,
+        1,
+      ],
+      [
+        '24H HackArena Midnight Code Sprint',
+        'Coding & Hackathons',
+        'Engineering squads shipping real-time civic and agri-tech software overnight.',
+        'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=900&q=80',
+        'hackarena',
+        2,
+      ],
+      [
+        'Track-O-Bot Line Follower Trials',
+        'Robotics & Drones',
+        'PID-tuned autonomous rovers clearing sharp 90-degree arena intersections.',
+        'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?auto=format&fit=crop&w=900&q=80',
+        'track-o-bot',
+        3,
+      ],
+      [
+        'AeroStrike Quadcopter Derby',
+        'Robotics & Drones',
+        'Precision FPV & LoS flights weaving through neon ground slaloms.',
+        'https://images.unsplash.com/photo-1527977966376-1c8408f9f108?auto=format&fit=crop&w=900&q=80',
+        'aerostrike',
+        4,
+      ],
+      [
+        'BGMI & Free Fire Amphitheater Showdown',
+        'Esports',
+        'Full crowd cheering Erangel & Bermuda clutch finishes live on the big screen.',
+        'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=900&q=80',
+        'esports-bgmi',
+        5,
+      ],
+      [
+        'TechySheikhpura Twilight Celebration',
+        'Campus Ceremony',
+        'Students collaborating around the tech orb during closing felicitation night.',
+        './footer-bg.jpg',
+        null,
+        6,
+      ],
+    ];
+    for (const p of photos) {
+      insertGallery.run(...p);
+    }
+  }
+
+  const fbCount = asNumber(
+    (db.prepare('SELECT COUNT(*) AS count FROM event_feedback').get() as SqlRow | undefined)?.count
+  );
+  if (fbCount === 0) {
+    const insertFb = db.prepare(`
+      INSERT INTO event_feedback (event_id, student_name, roll_no, rating, review_text)
+      VALUES (?, ?, ?, ?, ?)
+    `);
+    insertFb.run(
+      'hackarena',
+      'Aman Kumar',
+      '230101',
+      5,
+      'Super smooth organization, fast Wi-Fi in computing center and instant QR gate verification!'
+    );
+    insertFb.run(
+      'track-o-bot',
+      'Priya Ranjan',
+      '230223',
+      5,
+      'Track calibration and bench testing setup was well-planned by RoboGEC team.'
+    );
+    insertFb.run(
+      'esports-bgmi',
+      'Vikash Gupta',
+      '230288',
+      5,
+      'Free entry with big-screen shoutcasting made the Erangel finals unforgettable!'
+    );
+  }
 }
 
 function syncTeamMembersRows(db: DatabaseSync, teamId: string): void {
@@ -1049,6 +1228,42 @@ function runMigrations(db: DatabaseSync): void {
       db.prepare('INSERT OR IGNORE INTO schema_migrations (version, description) VALUES (?, ?)').run(
         11,
         'Synced 100% free pass catalog, removed dummy phone placeholders, and added missing schedule tracks'
+      );
+    });
+  }
+
+  const hasV12 = asNumber(
+    (db.prepare('SELECT COUNT(*) AS c FROM schema_migrations WHERE version = 12').get() as SqlRow | undefined)?.c
+  );
+  if (hasV12 === 0) {
+    withTransaction(db, () => {
+      db.exec(`
+        DROP VIEW IF EXISTS v_event_rating_summary;
+        CREATE VIEW v_event_rating_summary AS
+        SELECT
+          e.id AS event_id,
+          e.title AS event_title,
+          COUNT(f.id) AS total_reviews,
+          ROUND(COALESCE(AVG(f.rating), 0), 2) AS avg_rating
+        FROM events e
+        LEFT JOIN event_feedback f ON f.event_id = e.id
+        GROUP BY e.id, e.title, e.sort_order
+        ORDER BY e.sort_order ASC;
+
+        CREATE TRIGGER IF NOT EXISTS trg_leaderboard_touch
+        AFTER UPDATE ON leaderboard_entries
+        FOR EACH ROW
+        WHEN NEW.updated_at = OLD.updated_at
+        BEGIN
+          UPDATE leaderboard_entries SET updated_at = datetime('now') WHERE id = NEW.id;
+        END;
+      `);
+
+      seedCommunityEnhancements(db);
+
+      db.prepare('INSERT OR IGNORE INTO schema_migrations (version, description) VALUES (?, ?)').run(
+        12,
+        'Added leaderboard_entries, gallery_photos, event_feedback, coordinator_keys, and rating summary view'
       );
     });
   }
@@ -2470,6 +2685,472 @@ export function deleteEventResult(id: number): boolean {
   return info.changes > 0;
 }
 
+export function listLeaderboard(eventId?: string): LeaderboardEntryRecord[] {
+  const db = getDb();
+  const baseQuery = `
+    SELECT l.*, e.title AS event_title
+    FROM leaderboard_entries l
+    JOIN events e ON e.id = l.event_id
+  `;
+  const rows = eventId
+    ? (db.prepare(`${baseQuery} WHERE l.event_id = ? ORDER BY l.score_points DESC, l.sort_order ASC, l.id ASC`).all(eventId) as SqlRow[])
+    : (db.prepare(`${baseQuery} ORDER BY e.sort_order ASC, l.score_points DESC, l.sort_order ASC`).all() as SqlRow[]);
+  return rows.map((row) => ({
+    id: asNumber(row.id),
+    eventId: asString(row.event_id),
+    eventTitle: asString(row.event_title),
+    teamOrPlayer: asString(row.team_or_player),
+    squadMembers: asNullableString(row.squad_members),
+    placementPoints: asNumber(row.placement_points),
+    killPoints: asNumber(row.kill_points),
+    scorePoints: asNumber(row.score_points),
+    statusBadge: asString(row.status_badge, 'Finalist'),
+    updatedAt: asString(row.updated_at),
+  }));
+}
+
+export function upsertLeaderboardEntry(input: {
+  id?: number;
+  eventId: string;
+  teamOrPlayer: string;
+  squadMembers?: string;
+  placementPoints: number;
+  killPoints: number;
+  scorePoints?: number;
+  statusBadge?: string;
+}): LeaderboardEntryRecord {
+  const event = getEventById(input.eventId);
+  if (!event) {
+    throw new Error(`Event '${input.eventId}' does not exist`);
+  }
+  const db = getDb();
+  const placement = Math.max(0, Math.round(input.placementPoints));
+  const kills = Math.max(0, Math.round(input.killPoints));
+  const total =
+    input.scorePoints !== undefined
+      ? Math.max(0, Math.round(input.scorePoints))
+      : placement + kills;
+  const badge = input.statusBadge?.trim() || 'Finalist';
+
+  let entryId = input.id;
+  if (entryId) {
+    db.prepare(`
+      UPDATE leaderboard_entries
+      SET event_id = ?, team_or_player = ?, squad_members = ?,
+          placement_points = ?, kill_points = ?, score_points = ?, status_badge = ?
+      WHERE id = ?
+    `).run(
+      input.eventId,
+      input.teamOrPlayer.trim(),
+      input.squadMembers?.trim() || null,
+      placement,
+      kills,
+      total,
+      badge,
+      entryId
+    );
+  } else {
+    const info = db.prepare(`
+      INSERT INTO leaderboard_entries (
+        event_id, team_or_player, squad_members, placement_points, kill_points, score_points, status_badge
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      input.eventId,
+      input.teamOrPlayer.trim(),
+      input.squadMembers?.trim() || null,
+      placement,
+      kills,
+      total,
+      badge
+    );
+    entryId = Number(info.lastInsertRowid);
+  }
+
+  const saved = listLeaderboard(input.eventId).find((item) => item.id === entryId);
+  if (!saved) {
+    throw new Error('Failed to save leaderboard entry');
+  }
+  return saved;
+}
+
+export function deleteLeaderboardEntry(id: number): boolean {
+  const db = getDb();
+  const info = db.prepare('DELETE FROM leaderboard_entries WHERE id = ?').run(id);
+  return info.changes > 0;
+}
+
+export function listGalleryPhotos(category?: string): GalleryPhotoRecord[] {
+  const db = getDb();
+  const rows =
+    category && category !== 'All'
+      ? (db.prepare('SELECT * FROM gallery_photos WHERE category = ? ORDER BY sort_order ASC, id DESC').all(category) as SqlRow[])
+      : (db.prepare('SELECT * FROM gallery_photos ORDER BY sort_order ASC, id DESC').all() as SqlRow[]);
+  return rows.map((row) => ({
+    id: asNumber(row.id),
+    title: asString(row.title),
+    category: asString(row.category),
+    caption: asString(row.caption),
+    imageUrl: asString(row.image_url),
+    eventId: asNullableString(row.event_id),
+    createdAt: asString(row.created_at),
+  }));
+}
+
+export function createGalleryPhoto(input: {
+  title: string;
+  category: string;
+  caption: string;
+  imageUrl: string;
+  eventId?: string;
+}): GalleryPhotoRecord {
+  const db = getDb();
+  let resolvedEventId: string | null = null;
+  if (input.eventId) {
+    const ev = getEventById(input.eventId);
+    if (!ev) throw new Error(`Event '${input.eventId}' does not exist`);
+    resolvedEventId = ev.id;
+  }
+  const maxSort = asNumber(
+    (db.prepare('SELECT COALESCE(MAX(sort_order), 0) AS m FROM gallery_photos').get() as SqlRow | undefined)?.m
+  );
+  const info = db.prepare(`
+    INSERT INTO gallery_photos (title, category, caption, image_url, event_id, sort_order)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run(
+    input.title.trim(),
+    input.category.trim(),
+    input.caption.trim(),
+    input.imageUrl.trim(),
+    resolvedEventId,
+    maxSort + 1
+  );
+  const row = db.prepare('SELECT * FROM gallery_photos WHERE id = ?').get(Number(info.lastInsertRowid)) as SqlRow | undefined;
+  if (!row) throw new Error('Failed to save gallery photo');
+  return {
+    id: asNumber(row.id),
+    title: asString(row.title),
+    category: asString(row.category),
+    caption: asString(row.caption),
+    imageUrl: asString(row.image_url),
+    eventId: asNullableString(row.event_id),
+    createdAt: asString(row.created_at),
+  };
+}
+
+export function deleteGalleryPhoto(id: number): boolean {
+  const db = getDb();
+  const info = db.prepare('DELETE FROM gallery_photos WHERE id = ?').run(id);
+  return info.changes > 0;
+}
+
+export function listFeedback(eventId?: string): EventFeedbackRecord[] {
+  const db = getDb();
+  const baseQuery = `
+    SELECT f.*, e.title AS event_title
+    FROM event_feedback f
+    JOIN events e ON e.id = f.event_id
+  `;
+  const rows = eventId
+    ? (db.prepare(`${baseQuery} WHERE f.event_id = ? ORDER BY f.id DESC`).all(eventId) as SqlRow[])
+    : (db.prepare(`${baseQuery} ORDER BY f.id DESC`).all() as SqlRow[]);
+  return rows.map((row) => ({
+    id: asNumber(row.id),
+    eventId: asString(row.event_id),
+    eventTitle: asString(row.event_title),
+    studentName: asString(row.student_name),
+    rollNo: asNullableString(row.roll_no),
+    rating: asNumber(row.rating),
+    reviewText: asString(row.review_text),
+    createdAt: asString(row.created_at),
+  }));
+}
+
+export function getFeedbackSummary(): FeedbackSummaryRecord[] {
+  const db = getDb();
+  const rows = db.prepare('SELECT * FROM v_event_rating_summary').all() as SqlRow[];
+  return rows.map((row) => ({
+    eventId: asString(row.event_id),
+    eventTitle: asString(row.event_title),
+    totalReviews: asNumber(row.total_reviews),
+    avgRating: asNumber(row.avg_rating),
+  }));
+}
+
+export function createFeedback(input: {
+  eventId: string;
+  studentName: string;
+  rollNo?: string;
+  rating: number;
+  reviewText: string;
+}): EventFeedbackRecord {
+  const event = getEventById(input.eventId);
+  if (!event) {
+    throw new Error(`Event '${input.eventId}' does not exist`);
+  }
+  const db = getDb();
+  const rating = Math.min(Math.max(Math.round(input.rating), 1), 5);
+  const info = db.prepare(`
+    INSERT INTO event_feedback (event_id, student_name, roll_no, rating, review_text)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(
+    input.eventId,
+    input.studentName.trim(),
+    input.rollNo?.trim().toUpperCase() || null,
+    rating,
+    input.reviewText.trim()
+  );
+  const created = listFeedback(input.eventId).find((f) => f.id === Number(info.lastInsertRowid));
+  if (!created) throw new Error('Failed to create feedback');
+  return created;
+}
+
+export function deleteFeedback(id: number): boolean {
+  const db = getDb();
+  const info = db.prepare('DELETE FROM event_feedback WHERE id = ?').run(id);
+  return info.changes > 0;
+}
+
+export function listCoordinatorKeys(): CoordinatorKeyRecord[] {
+  const db = getDb();
+  const rows = db.prepare(`
+    SELECT c.id, c.label, c.event_id, e.title AS event_title, c.is_active, c.created_at
+    FROM coordinator_keys c
+    JOIN events e ON e.id = c.event_id
+    ORDER BY c.id DESC
+  `).all() as SqlRow[];
+  return rows.map((row) => ({
+    id: asNumber(row.id),
+    label: asString(row.label),
+    eventId: asString(row.event_id),
+    eventTitle: asString(row.event_title),
+    isActive: asNumber(row.is_active) === 1,
+    createdAt: asString(row.created_at),
+  }));
+}
+
+export function createCoordinatorKey(input: {
+  label: string;
+  eventId: string;
+  pin: string;
+}): CoordinatorKeyRecord {
+  const event = getEventById(input.eventId);
+  if (!event) {
+    throw new Error(`Event '${input.eventId}' does not exist`);
+  }
+  const db = getDb();
+  const pinHash = hashCoordinatorPin(input.pin);
+  const info = db.prepare(`
+    INSERT INTO coordinator_keys (label, event_id, pin_hash, is_active)
+    VALUES (?, ?, ?, 1)
+  `).run(input.label.trim(), input.eventId, pinHash);
+
+  const created = listCoordinatorKeys().find((k) => k.id === Number(info.lastInsertRowid));
+  if (!created) throw new Error('Failed to create coordinator key');
+  return created;
+}
+
+export function findCoordinatorByPin(pin: string): CoordinatorKeyRecord | null {
+  const db = getDb();
+  const pinHash = hashCoordinatorPin(pin);
+  const row = db.prepare(`
+    SELECT c.id, c.label, c.event_id, e.title AS event_title, c.is_active, c.created_at
+    FROM coordinator_keys c
+    JOIN events e ON e.id = c.event_id
+    WHERE c.pin_hash = ? AND c.is_active = 1
+    LIMIT 1
+  `).get(pinHash) as SqlRow | undefined;
+  if (!row) return null;
+  return {
+    id: asNumber(row.id),
+    label: asString(row.label),
+    eventId: asString(row.event_id),
+    eventTitle: asString(row.event_title),
+    isActive: asNumber(row.is_active) === 1,
+    createdAt: asString(row.created_at),
+  };
+}
+
+export function deleteCoordinatorKey(id: number): boolean {
+  const db = getDb();
+  const info = db.prepare('DELETE FROM coordinator_keys WHERE id = ?').run(id);
+  return info.changes > 0;
+}
+
+export function bulkSetRegistrationsCheckIn(regIds: string[], checkedIn: boolean): number {
+  const db = getDb();
+  if (regIds.length === 0) return 0;
+  const timestamp = checkedIn ? new Date().toISOString() : null;
+  return withTransaction(db, () => {
+    const stmt = db.prepare('UPDATE registrations SET checked_in = ?, checked_in_at = ? WHERE reg_id = ?');
+    let updated = 0;
+    for (const id of regIds) {
+      const info = stmt.run(checkedIn ? 1 : 0, timestamp, id.trim());
+      updated += Number(info.changes);
+    }
+    return updated;
+  });
+}
+
+export function bulkSetTeamsCheckIn(teamIds: string[], checkedIn: boolean, eventScope?: string): number {
+  const db = getDb();
+  if (teamIds.length === 0) return 0;
+  const timestamp = checkedIn ? new Date().toISOString() : null;
+  return withTransaction(db, () => {
+    const stmt = eventScope
+      ? db.prepare('UPDATE team_registrations SET checked_in = ?, checked_in_at = ? WHERE team_id = ? AND event_id = ?')
+      : db.prepare('UPDATE team_registrations SET checked_in = ?, checked_in_at = ? WHERE team_id = ?');
+    let updated = 0;
+    for (const id of teamIds) {
+      const info = eventScope
+        ? stmt.run(checkedIn ? 1 : 0, timestamp, id.trim(), eventScope)
+        : stmt.run(checkedIn ? 1 : 0, timestamp, id.trim());
+      updated += Number(info.changes);
+    }
+    return updated;
+  });
+}
+
+export function exportDatabaseSnapshotJson(): Record<string, unknown> {
+  return {
+    exportedAt: new Date().toISOString(),
+    schemaVersion: getDatabaseDiagnostics().schemaVersion,
+    festInfo: getFestInfo(),
+    registrations: queryRegistrations({ page: 1, limit: 5000 }).items,
+    teams: listTeamRegistrations(),
+    inquiries: getDb().prepare('SELECT * FROM inquiries ORDER BY id ASC').all(),
+    announcements: listAnnouncements(false),
+    results: listEventResults(),
+    leaderboard: listLeaderboard(),
+    gallery: listGalleryPhotos(),
+    feedback: listFeedback(),
+  };
+}
+
+export function restoreDatabaseSnapshotJson(snapshot: Record<string, unknown>): {
+  restoredTeams: number;
+  restoredRegistrations: number;
+  restoredResults: number;
+} {
+  const db = getDb();
+  let restoredTeams = 0;
+  let restoredRegistrations = 0;
+  let restoredResults = 0;
+
+  withTransaction(db, () => {
+    const teamsRaw = Array.isArray(snapshot.teams) ? snapshot.teams : [];
+    const insertTeam = db.prepare(`
+      INSERT OR IGNORE INTO team_registrations (
+        team_id, team_name, event_id, event_title, leader_name, leader_roll,
+        leader_email, leader_phone, branch, year, members_json, project_title,
+        notes, status, checked_in, checked_in_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    for (const item of teamsRaw) {
+      if (!item || typeof item !== 'object') continue;
+      const t = item as Record<string, unknown>;
+      const teamId = typeof t.teamId === 'string' ? t.teamId.trim() : '';
+      const eventId = typeof t.eventId === 'string' ? t.eventId.trim() : '';
+      if (!teamId || !eventId || !getEventById(eventId)) continue;
+      const info = insertTeam.run(
+        teamId,
+        asString(t.teamName as SQLOutputValue, 'Squad'),
+        eventId,
+        asString(t.eventTitle as SQLOutputValue, eventId),
+        asString(t.leaderName as SQLOutputValue, 'Leader'),
+        asString(t.leaderRoll as SQLOutputValue, '').toUpperCase(),
+        asString(t.leaderEmail as SQLOutputValue, '').toLowerCase(),
+        asString(t.leaderPhone as SQLOutputValue, '9900000000'),
+        asString(t.branch as SQLOutputValue, 'CSE'),
+        asString(t.year as SQLOutputValue, '3rd Year'),
+        JSON.stringify(Array.isArray(t.members) ? t.members : []),
+        typeof t.projectTitle === 'string' ? t.projectTitle : null,
+        typeof t.notes === 'string' ? t.notes : null,
+        t.status === 'verified' || t.status === 'cancelled' ? t.status : 'confirmed',
+        t.checkedIn ? 1 : 0,
+        typeof t.checkedInAt === 'string' ? t.checkedInAt : null
+      );
+      if (info.changes > 0) {
+        syncTeamMembersRows(db, teamId);
+        restoredTeams++;
+      }
+    }
+
+    const regsRaw = Array.isArray(snapshot.registrations) ? snapshot.registrations : [];
+    const insertReg = db.prepare(`
+      INSERT OR IGNORE INTO registrations (
+        reg_id, pass_id, pass_name, price, event_id, event_title,
+        full_name, roll_no, branch, year, phone, email, team_name,
+        checked_in, checked_in_at, booked_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    for (const item of regsRaw) {
+      if (!item || typeof item !== 'object') continue;
+      const r = item as Record<string, unknown>;
+      const regId = typeof r.regId === 'string' ? r.regId.trim() : '';
+      const passId = typeof r.passId === 'string' ? r.passId.trim() : 'all-events-pass';
+      if (!regId) continue;
+      const passRow = db.prepare('SELECT 1 FROM passes WHERE id = ?').get(passId);
+      if (!passRow) continue;
+      const eventId = typeof r.eventId === 'string' && getEventById(r.eventId) ? r.eventId : null;
+      try {
+        const info = insertReg.run(
+          regId,
+          passId,
+          asString(r.passName as SQLOutputValue, 'All-Events Student Pass'),
+          typeof r.price === 'number' && r.price >= 0 ? r.price : 0,
+          eventId,
+          typeof r.eventTitle === 'string' ? r.eventTitle : null,
+          asString(r.fullName as SQLOutputValue, 'Student'),
+          asString(r.rollNo as SQLOutputValue, '').toUpperCase(),
+          asString(r.branch as SQLOutputValue, 'CSE'),
+          asString(r.year as SQLOutputValue, '3rd Year'),
+          asString(r.phone as SQLOutputValue, '9900000000'),
+          asString(r.email as SQLOutputValue, '').toLowerCase(),
+          typeof r.teamName === 'string' ? r.teamName : null,
+          r.checkedIn ? 1 : 0,
+          typeof r.checkedInAt === 'string' ? r.checkedInAt : null,
+          asString(r.bookedAt as SQLOutputValue, new Date().toLocaleDateString('en-IN'))
+        );
+        if (info.changes > 0) restoredRegistrations++;
+      } catch {
+        // Skip conflicting unique roll/email records cleanly
+      }
+    }
+
+    const resRaw = Array.isArray(snapshot.results) ? snapshot.results : [];
+    const insertRes = db.prepare(`
+      INSERT INTO event_results (event_id, position, winner_name, team_name, branch, roll_no, prize)
+      SELECT ?, ?, ?, ?, ?, ?, ?
+      WHERE NOT EXISTS (
+        SELECT 1 FROM event_results WHERE event_id = ? AND position = ? AND winner_name = ?
+      )
+    `);
+    for (const item of resRaw) {
+      if (!item || typeof item !== 'object') continue;
+      const rs = item as Record<string, unknown>;
+      const evId = typeof rs.eventId === 'string' ? rs.eventId.trim() : '';
+      const pos = typeof rs.position === 'string' ? rs.position.trim() : '';
+      const wName = typeof rs.winnerName === 'string' ? rs.winnerName.trim() : '';
+      if (!evId || !pos || !wName || !getEventById(evId)) continue;
+      const info = insertRes.run(
+        evId,
+        pos,
+        wName,
+        typeof rs.teamName === 'string' ? rs.teamName : null,
+        asString(rs.branch as SQLOutputValue, 'CSE'),
+        typeof rs.rollNo === 'string' ? rs.rollNo.toUpperCase() : null,
+        asString(rs.prize as SQLOutputValue, 'Certificate & Trophy'),
+        evId,
+        pos,
+        wName
+      );
+      if (info.changes > 0) restoredResults++;
+    }
+  });
+
+  return { restoredTeams, restoredRegistrations, restoredResults };
+}
+
 const ALL_TABLES = [
   'schema_migrations',
   'fest_info',
@@ -2490,6 +3171,10 @@ const ALL_TABLES = [
   'event_results',
   'team_registrations',
   'team_members',
+  'leaderboard_entries',
+  'gallery_photos',
+  'event_feedback',
+  'coordinator_keys',
 ] as const;
 
 export function getDatabaseDiagnostics(): DatabaseDiagnostics {
@@ -2618,18 +3303,29 @@ export function getFestBundle() {
     organizers: listOrganizers(),
     announcements: listAnnouncements(true),
     results: listEventResults(),
+    leaderboard: listLeaderboard(),
+    gallery: listGalleryPhotos(),
+    feedbackSummary: getFeedbackSummary(),
     activityStream: listActivity(12),
     stats: getHealthStats(),
   };
 }
 
-export function getAdminDashboard() {
+export function getAdminDashboard(eventScope?: string) {
   const db = getDb();
-  const regRows = db.prepare('SELECT * FROM registrations ORDER BY created_at DESC').all() as SqlRow[];
+  const regRows = (
+    eventScope
+      ? db.prepare('SELECT * FROM registrations WHERE event_id = ? ORDER BY created_at DESC').all(eventScope)
+      : db.prepare('SELECT * FROM registrations ORDER BY created_at DESC').all()
+  ) as SqlRow[];
   const inqRows = db.prepare('SELECT * FROM inquiries ORDER BY created_at DESC').all() as SqlRow[];
   const passBreakdownRows = db.prepare('SELECT * FROM v_pass_tier_summary').all() as SqlRow[];
   const branchRows = db.prepare('SELECT * FROM v_branch_distribution').all() as SqlRow[];
-  const eventOverviewRows = db.prepare('SELECT * FROM v_event_overview').all() as SqlRow[];
+  const eventOverviewRows = (
+    eventScope
+      ? db.prepare('SELECT * FROM v_event_overview WHERE event_id = ?').all(eventScope)
+      : db.prepare('SELECT * FROM v_event_overview').all()
+  ) as SqlRow[];
   const dailyTrendRows = db.prepare('SELECT * FROM v_daily_registration_trend LIMIT 14').all() as SqlRow[];
 
   const totalRevenueRow = db
@@ -2638,7 +3334,7 @@ export function getAdminDashboard() {
 
   const registrations = regRows.map(mapRegistrationRow);
   const inquiries: InquiryRecord[] = inqRows.map(mapInquiryRow);
-  const teams = listTeamRegistrations();
+  const teams = listTeamRegistrations(eventScope ? { eventId: eventScope } : {});
 
   return {
     summary: {
@@ -2687,7 +3383,12 @@ export function getAdminDashboard() {
     clubs: listClubs(),
     organizers: listOrganizers(),
     announcements: listAnnouncements(false),
-    results: listEventResults(),
+    results: listEventResults(eventScope),
+    leaderboard: listLeaderboard(eventScope),
+    gallery: listGalleryPhotos(),
+    feedback: listFeedback(eventScope),
+    feedbackSummary: getFeedbackSummary(),
+    coordinatorKeys: eventScope ? [] : listCoordinatorKeys(),
     festInfo: getFestInfo(),
     auditLogs: listAuditLogs(30),
     dbStats: getDatabaseDiagnostics(),

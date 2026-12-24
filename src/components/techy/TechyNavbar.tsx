@@ -25,6 +25,8 @@ export const TechyNavbar: React.FC<TechyNavbarProps> = ({ onOpenPassModal }) => 
     { name: 'About', href: '#about' },
     { name: 'Events', href: '#events' },
     { name: 'Results', href: '#results' },
+    { name: 'Scoreboard', href: '#scoreboard' },
+    { name: 'Gallery', href: '#gallery' },
     { name: 'Passes', href: '#passes' },
     { name: 'Schedule', href: '#schedule' },
     { name: 'FAQs', href: '#faqs' },

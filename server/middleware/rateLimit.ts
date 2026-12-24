@@ -88,7 +88,8 @@ export function enforceRateLimit(
     method === 'POST' &&
     (pathname === '/api/registrations' ||
       pathname === '/api/team-registrations' ||
-      pathname === '/api/inquiries')
+      pathname === '/api/inquiries' ||
+      pathname === '/api/feedback')
   ) {
     limiter = writeMutationLimiter;
     bucketPrefix = 'public-write';

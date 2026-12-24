@@ -1,33 +1,48 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { CampusClub, FestEvent, OrganizerMember } from '../../src/data/techySheikhpuraData.ts';
 import {
+  bulkSetRegistrationsCheckIn,
+  bulkSetTeamsCheckIn,
   createAnnouncement,
   createClub,
+  createCoordinatorKey,
   createDatabaseBackupBuffer,
   createEvent,
   createEventResult,
   createFaq,
+  createGalleryPhoto,
   createOrganizer,
   createScheduleItem,
   deleteAnnouncement,
   deleteClub,
+  deleteCoordinatorKey,
   deleteEvent,
   deleteEventResult,
   deleteFaq,
+  deleteFeedback,
+  deleteGalleryPhoto,
   deleteInquiry,
+  deleteLeaderboardEntry,
   deleteOrganizer,
   deleteRegistration,
   deleteScheduleItem,
   deleteTeamRegistration,
+  exportDatabaseSnapshotJson,
   exportRegistrationsCsv,
   exportTeamRegistrationsCsv,
+  findCoordinatorByPin,
   getAdminDashboard,
   getDatabaseDiagnostics,
+  getTeamRegistrationById,
   listAuditLogs,
+  listCoordinatorKeys,
+  listEventResults,
+  listLeaderboard,
   listTeamRegistrations,
   optimizeDatabase,
   queryRegistrations,
   recordAuditLog,
+  restoreDatabaseSnapshotJson,
   setRegistrationCheckIn,
   setTeamRegistrationCheckIn,
   setTeamRegistrationStatus,
@@ -39,12 +54,14 @@ import {
   updatePass,
   updateRegistration,
   updateScheduleItem,
+  upsertLeaderboardEntry,
   type CreateEventInput,
 } from '../db/database.ts';
+import { broadcastLiveEvent } from '../events/liveStream.ts';
 import {
   extractSubmittedPin,
-  isRequestAdminAuthorized,
   issueAdminSessionToken,
+  resolveAdminSession,
   verifyOrganizerPin,
 } from '../middleware/auth.ts';
 import {
@@ -174,12 +191,35 @@ export async function handleAdminRoutes(
   if (method === 'POST' && pathname === '/api/admin/auth') {
     const body = await readJsonBody(req);
     const pin = readOptionalString(body, 'pin', 64) || extractSubmittedPin(req);
-    if (!pin || !verifyOrganizerPin(pin)) {
-      sendJson(res, 401, { error: 'Invalid organizer access PIN' });
+    if (!pin) {
+      sendJson(res, 401, { error: 'Invalid organizer or coordinator access PIN' });
       return true;
     }
-    recordAuditLog('ADMIN_LOGIN', 'session', 'organizer', 'Issued signed HMAC admin token');
-    sendJson(res, 200, issueAdminSessionToken());
+    if (verifyOrganizerPin(pin)) {
+      recordAuditLog('ADMIN_LOGIN', 'session', 'organizer', 'Issued signed HMAC organizer token');
+      sendJson(res, 200, issueAdminSessionToken({ role: 'organizer', label: 'Lead Organizer' }));
+      return true;
+    }
+    const coord = findCoordinatorByPin(pin);
+    if (coord) {
+      recordAuditLog(
+        'COORDINATOR_LOGIN',
+        'session',
+        coord.eventId,
+        `Issued scoped coordinator token for ${coord.label} (${coord.eventTitle})`
+      );
+      sendJson(
+        res,
+        200,
+        issueAdminSessionToken({
+          role: 'coordinator',
+          eventScope: coord.eventId,
+          label: coord.label,
+        })
+      );
+      return true;
+    }
+    sendJson(res, 401, { error: 'Invalid organizer or coordinator access PIN' });
     return true;
   }
 
@@ -187,16 +227,40 @@ export async function handleAdminRoutes(
     return false;
   }
 
-  if (!isRequestAdminAuthorized(req)) {
-    throw new HttpError(401, 'Valid organizer Bearer token or PIN required');
+  const session = resolveAdminSession(req);
+  if (!session) {
+    throw new HttpError(401, 'Valid organizer or coordinator Bearer token or PIN required');
   }
 
+  const assertOrganizerOnly = (): void => {
+    if (session.role !== 'organizer') {
+      throw new HttpError(
+        403,
+        `Coordinator access is scoped to '${session.eventScope || 'assigned event'}' only`
+      );
+    }
+  };
+
+  const assertEventAccess = (targetEventId: string): void => {
+    if (session.role === 'coordinator' && session.eventScope !== targetEventId) {
+      throw new HttpError(
+        403,
+        `Coordinator PIN is scoped to '${session.eventScope}', not '${targetEventId}'`
+      );
+    }
+  };
+
   if (method === 'GET' && pathname === '/api/admin/dashboard') {
-    sendJson(res, 200, getAdminDashboard());
+    const scope = session.role === 'coordinator' ? session.eventScope : undefined;
+    sendJson(res, 200, {
+      ...getAdminDashboard(scope),
+      session,
+    });
     return true;
   }
 
   if (method === 'GET' && pathname === '/api/admin/audit') {
+    assertOrganizerOnly();
     const limitParam = Number.parseInt(url.searchParams.get('limit') || '50', 10);
     const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 200) : 50;
     sendJson(res, 200, { auditLogs: listAuditLogs(limit) });
@@ -204,11 +268,13 @@ export async function handleAdminRoutes(
   }
 
   if (method === 'GET' && pathname === '/api/admin/db/stats') {
+    assertOrganizerOnly();
     sendJson(res, 200, { dbStats: getDatabaseDiagnostics() });
     return true;
   }
 
   if (method === 'POST' && pathname === '/api/admin/db/optimize') {
+    assertOrganizerOnly();
     const result = optimizeDatabase();
     recordAuditLog('DATABASE_OPTIMIZE', 'database', 'sqlite', result.message);
     sendJson(res, 200, { ok: true, result });
@@ -216,6 +282,7 @@ export async function handleAdminRoutes(
   }
 
   if (method === 'GET' && pathname === '/api/admin/db/backup') {
+    assertOrganizerOnly();
     const buffer = createDatabaseBackupBuffer();
     recordAuditLog('DB_BACKUP', 'database', 'sqlite', `Exported ${buffer.length} byte SQLite snapshot`);
     const dateStamp = new Date().toISOString().slice(0, 10);
@@ -229,7 +296,37 @@ export async function handleAdminRoutes(
     return true;
   }
 
+  if (method === 'GET' && pathname === '/api/admin/db/export.json') {
+    assertOrganizerOnly();
+    const snapshot = exportDatabaseSnapshotJson();
+    recordAuditLog('JSON_EXPORT', 'database', 'json', 'Exported complete JSON snapshot');
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const body = JSON.stringify(snapshot, null, 2);
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Disposition': `attachment; filename="techysheikhpura-snapshot-${dateStamp}.json"`,
+      'Cache-Control': 'no-store',
+    });
+    res.end(body);
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/api/admin/db/restore.json') {
+    assertOrganizerOnly();
+    const body = await readJsonBody(req, 2 * 1024 * 1024);
+    const summary = restoreDatabaseSnapshotJson(body);
+    recordAuditLog(
+      'JSON_RESTORE',
+      'database',
+      'json',
+      `Restored ${summary.restoredTeams} teams, ${summary.restoredRegistrations} passes, ${summary.restoredResults} results`
+    );
+    sendJson(res, 200, { ok: true, ...summary });
+    return true;
+  }
+
   if (method === 'GET' && pathname === '/api/admin/registrations') {
+    assertOrganizerOnly();
     const q = url.searchParams.get('q') || undefined;
     const passId = url.searchParams.get('passId') || undefined;
     const checkedInParam = url.searchParams.get('checkedIn');
@@ -256,6 +353,7 @@ export async function handleAdminRoutes(
   }
 
   if (method === 'PATCH' && pathname === '/api/admin/fest') {
+    assertOrganizerOnly();
     const body = await readJsonBody(req);
     const email = readOptionalString(body, 'email', 160);
     if (email && !isValidEmail(email)) {
@@ -267,7 +365,7 @@ export async function handleAdminRoutes(
       venue: readOptionalString(body, 'venue', 240),
       email,
       phone: readOptionalString(body, 'phone', 30),
-      studentConvenor: readOptionalString(body, 'studentConvenor', 30),
+      studentConvenor: readOptionalString(body, 'studentConvenor', 80),
       telegram: readOptionalString(body, 'telegram', 240),
       linkedin: readOptionalString(body, 'linkedin', 240),
     });
@@ -278,6 +376,7 @@ export async function handleAdminRoutes(
 
   const passPatchMatch = pathname.match(/^\/api\/admin\/passes\/([^/]+)$/);
   if (method === 'PATCH' && passPatchMatch) {
+    assertOrganizerOnly();
     const passId = decodeRouteParam(passPatchMatch[1]);
     const body = await readJsonBody(req);
     const price = typeof body.price === 'number' && Number.isFinite(body.price) && body.price >= 0
@@ -312,6 +411,7 @@ export async function handleAdminRoutes(
   }
 
   if (method === 'GET' && pathname === '/api/admin/registrations/export.csv') {
+    assertOrganizerOnly();
     const csv = exportRegistrationsCsv();
     recordAuditLog('CSV_EXPORTED', 'registrations', 'all', 'Downloaded delegate CSV export');
     const dateStamp = new Date().toISOString().slice(0, 10);
@@ -319,8 +419,29 @@ export async function handleAdminRoutes(
     return true;
   }
 
+  if (method === 'POST' && pathname === '/api/admin/registrations/bulk-checkin') {
+    assertOrganizerOnly();
+    const body = await readJsonBody(req);
+    if (!Array.isArray(body.regIds) || typeof body.checkedIn !== 'boolean') {
+      throw new HttpError(400, 'regIds array and checkedIn boolean are required');
+    }
+    const regIds = body.regIds
+      .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+      .slice(0, 200);
+    const updatedCount = bulkSetRegistrationsCheckIn(regIds, body.checkedIn);
+    recordAuditLog(
+      'BULK_PASS_CHECKIN',
+      'registration',
+      String(updatedCount),
+      `Bulk ${body.checkedIn ? 'checked in' : 'revoked'} ${updatedCount} passes`
+    );
+    sendJson(res, 200, { updatedCount, checkedIn: body.checkedIn });
+    return true;
+  }
+
   const checkInMatch = pathname.match(/^\/api\/admin\/registrations\/([^/]+)\/checkin$/);
   if (method === 'PATCH' && checkInMatch) {
+    assertOrganizerOnly();
     const regId = decodeRouteParam(checkInMatch[1]);
     const body = await readJsonBody(req);
     if (typeof body.checkedIn !== 'boolean') {
@@ -343,6 +464,7 @@ export async function handleAdminRoutes(
 
   const regPatchMatch = pathname.match(/^\/api\/admin\/registrations\/([^/]+)$/);
   if (method === 'PATCH' && regPatchMatch) {
+    assertOrganizerOnly();
     const regId = decodeRouteParam(regPatchMatch[1]);
     const body = await readJsonBody(req);
     const phone = readOptionalString(body, 'phone', 20);
@@ -367,6 +489,7 @@ export async function handleAdminRoutes(
 
   const regDeleteMatch = pathname.match(/^\/api\/admin\/registrations\/([^/]+)$/);
   if (method === 'DELETE' && regDeleteMatch) {
+    assertOrganizerOnly();
     const regId = decodeRouteParam(regDeleteMatch[1]);
     if (!deleteRegistration(regId)) {
       sendJson(res, 404, { error: `Registration ${regId} not found` });
@@ -379,12 +502,14 @@ export async function handleAdminRoutes(
 
   if (method === 'GET' && pathname === '/api/admin/teams') {
     const q = url.searchParams.get('q') || undefined;
-    const eventId = url.searchParams.get('eventId') || undefined;
+    const eventId =
+      session.role === 'coordinator' ? session.eventScope : url.searchParams.get('eventId') || undefined;
     sendJson(res, 200, { teams: listTeamRegistrations({ q, eventId }) });
     return true;
   }
 
   if (method === 'GET' && pathname === '/api/admin/teams/export.csv') {
+    assertOrganizerOnly();
     const csv = exportTeamRegistrationsCsv();
     recordAuditLog('CSV_EXPORTED', 'team_registrations', 'all', 'Downloaded teams CSV export');
     const dateStamp = new Date().toISOString().slice(0, 10);
@@ -392,9 +517,38 @@ export async function handleAdminRoutes(
     return true;
   }
 
+  if (method === 'POST' && pathname === '/api/admin/teams/bulk-checkin') {
+    const body = await readJsonBody(req);
+    if (!Array.isArray(body.teamIds) || typeof body.checkedIn !== 'boolean') {
+      throw new HttpError(400, 'teamIds array and checkedIn boolean are required');
+    }
+    const teamIds = body.teamIds
+      .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+      .slice(0, 200);
+    const updatedCount = bulkSetTeamsCheckIn(
+      teamIds,
+      body.checkedIn,
+      session.role === 'coordinator' ? session.eventScope : undefined
+    );
+    recordAuditLog(
+      'BULK_TEAM_CHECKIN',
+      'team_registration',
+      session.eventScope || 'all',
+      `Bulk ${body.checkedIn ? 'checked in' : 'revoked'} ${updatedCount} teams`
+    );
+    sendJson(res, 200, { updatedCount, checkedIn: body.checkedIn });
+    return true;
+  }
+
   const teamCheckinMatch = pathname.match(/^\/api\/admin\/teams\/([^/]+)\/checkin$/);
   if (method === 'PATCH' && teamCheckinMatch) {
     const teamId = decodeRouteParam(teamCheckinMatch[1]);
+    const existingTeam = getTeamRegistrationById(teamId);
+    if (!existingTeam) {
+      sendJson(res, 404, { error: `Team ${teamId} not found` });
+      return true;
+    }
+    assertEventAccess(existingTeam.eventId);
     const body = await readJsonBody(req);
     if (typeof body.checkedIn !== 'boolean') {
       throw new HttpError(400, 'checkedIn boolean field is required');
@@ -417,6 +571,12 @@ export async function handleAdminRoutes(
   const teamStatusMatch = pathname.match(/^\/api\/admin\/teams\/([^/]+)\/status$/);
   if (method === 'PATCH' && teamStatusMatch) {
     const teamId = decodeRouteParam(teamStatusMatch[1]);
+    const existingTeam = getTeamRegistrationById(teamId);
+    if (!existingTeam) {
+      sendJson(res, 404, { error: `Team ${teamId} not found` });
+      return true;
+    }
+    assertEventAccess(existingTeam.eventId);
     const body = await readJsonBody(req);
     const status = body.status;
     if (status !== 'confirmed' && status !== 'verified' && status !== 'cancelled') {
@@ -433,6 +593,7 @@ export async function handleAdminRoutes(
 
   const teamDeleteMatch = pathname.match(/^\/api\/admin\/teams\/([^/]+)$/);
   if (method === 'DELETE' && teamDeleteMatch) {
+    assertOrganizerOnly();
     const teamId = decodeRouteParam(teamDeleteMatch[1]);
     if (!deleteTeamRegistration(teamId)) {
       sendJson(res, 404, { error: `Team ${teamId} not found` });
@@ -445,6 +606,7 @@ export async function handleAdminRoutes(
 
   const inquiryStatusMatch = pathname.match(/^\/api\/admin\/inquiries\/(\d+)\/status$/);
   if (method === 'PATCH' && inquiryStatusMatch) {
+    assertOrganizerOnly();
     const id = Number.parseInt(inquiryStatusMatch[1], 10);
     const body = await readJsonBody(req);
     const status = body.status;
@@ -464,6 +626,7 @@ export async function handleAdminRoutes(
 
   const inquiryDeleteMatch = pathname.match(/^\/api\/admin\/inquiries\/(\d+)$/);
   if (method === 'DELETE' && inquiryDeleteMatch) {
+    assertOrganizerOnly();
     const id = Number.parseInt(inquiryDeleteMatch[1], 10);
     if (!deleteInquiry(id)) {
       sendJson(res, 404, { error: `Inquiry #${id} not found` });
@@ -475,6 +638,7 @@ export async function handleAdminRoutes(
   }
 
   if (method === 'POST' && pathname === '/api/admin/events') {
+    assertOrganizerOnly();
     const body = await readJsonBody(req);
     const input = parseCreateEventInput(body);
     try {
@@ -493,6 +657,7 @@ export async function handleAdminRoutes(
 
   const eventPutMatch = pathname.match(/^\/api\/admin\/events\/([^/]+)$/);
   if (method === 'PUT' && eventPutMatch) {
+    assertOrganizerOnly();
     const id = decodeRouteParam(eventPutMatch[1]);
     const body = await readJsonBody(req);
     const patch = parsePartialEventInput(body);
@@ -508,6 +673,7 @@ export async function handleAdminRoutes(
 
   const eventDeleteMatch = pathname.match(/^\/api\/admin\/events\/([^/]+)$/);
   if (method === 'DELETE' && eventDeleteMatch) {
+    assertOrganizerOnly();
     const id = decodeRouteParam(eventDeleteMatch[1]);
     if (!deleteEvent(id)) {
       sendJson(res, 404, { error: `Event '${id}' not found` });
@@ -519,6 +685,7 @@ export async function handleAdminRoutes(
   }
 
   if (method === 'POST' && pathname === '/api/admin/schedule') {
+    assertOrganizerOnly();
     const body = await readJsonBody(req);
     const dayRaw = readRequiredString(body, 'day', 5, 10);
     if (dayRaw !== 'Day 1' && dayRaw !== 'Day 2') {
@@ -540,6 +707,7 @@ export async function handleAdminRoutes(
 
   const schedPatchMatch = pathname.match(/^\/api\/admin\/schedule\/([^/]+)$/);
   if (method === 'PATCH' && schedPatchMatch) {
+    assertOrganizerOnly();
     const id = decodeRouteParam(schedPatchMatch[1]);
     const body = await readJsonBody(req);
     const dayRaw = readOptionalString(body, 'day', 10);
@@ -563,6 +731,7 @@ export async function handleAdminRoutes(
 
   const schedDeleteMatch = pathname.match(/^\/api\/admin\/schedule\/([^/]+)$/);
   if (method === 'DELETE' && schedDeleteMatch) {
+    assertOrganizerOnly();
     const id = decodeRouteParam(schedDeleteMatch[1]);
     if (!deleteScheduleItem(id)) {
       sendJson(res, 404, { error: `Schedule item '${id}' not found` });
@@ -574,6 +743,7 @@ export async function handleAdminRoutes(
   }
 
   if (method === 'POST' && pathname === '/api/admin/faqs') {
+    assertOrganizerOnly();
     const body = await readJsonBody(req);
     const faq = createFaq({
       q: readRequiredString(body, 'q', 5, 240),
@@ -586,6 +756,7 @@ export async function handleAdminRoutes(
 
   const faqPatchMatch = pathname.match(/^\/api\/admin\/faqs\/(\d+)$/);
   if (method === 'PATCH' && faqPatchMatch) {
+    assertOrganizerOnly();
     const id = Number.parseInt(faqPatchMatch[1], 10);
     const body = await readJsonBody(req);
     const faq = updateFaq(id, {
@@ -603,6 +774,7 @@ export async function handleAdminRoutes(
 
   const faqDeleteMatch = pathname.match(/^\/api\/admin\/faqs\/(\d+)$/);
   if (method === 'DELETE' && faqDeleteMatch) {
+    assertOrganizerOnly();
     const id = Number.parseInt(faqDeleteMatch[1], 10);
     if (!deleteFaq(id)) {
       sendJson(res, 404, { error: `FAQ #${id} not found` });
@@ -614,6 +786,7 @@ export async function handleAdminRoutes(
   }
 
   if (method === 'POST' && pathname === '/api/admin/clubs') {
+    assertOrganizerOnly();
     const body = await readJsonBody(req);
     const name = readRequiredString(body, 'name', 2, 80);
     const iconRaw = readOptionalString(body, 'icon', 20) || 'cpu';
@@ -645,6 +818,7 @@ export async function handleAdminRoutes(
 
   const clubDeleteMatch = pathname.match(/^\/api\/admin\/clubs\/([^/]+)$/);
   if (method === 'DELETE' && clubDeleteMatch) {
+    assertOrganizerOnly();
     const id = decodeRouteParam(clubDeleteMatch[1]);
     if (!deleteClub(id)) {
       sendJson(res, 404, { error: `Club '${id}' not found` });
@@ -656,6 +830,7 @@ export async function handleAdminRoutes(
   }
 
   if (method === 'POST' && pathname === '/api/admin/organizers') {
+    assertOrganizerOnly();
     const body = await readJsonBody(req);
     const name = readRequiredString(body, 'name', 2, 80);
     const catRaw = readRequiredString(body, 'category', 4, 20);
@@ -680,6 +855,7 @@ export async function handleAdminRoutes(
 
   const orgDeleteMatch = pathname.match(/^\/api\/admin\/organizers\/([^/]+)$/);
   if (method === 'DELETE' && orgDeleteMatch) {
+    assertOrganizerOnly();
     const id = decodeRouteParam(orgDeleteMatch[1]);
     if (!deleteOrganizer(id)) {
       sendJson(res, 404, { error: `Organizer '${id}' not found` });
@@ -691,6 +867,7 @@ export async function handleAdminRoutes(
   }
 
   if (method === 'POST' && pathname === '/api/admin/announcements') {
+    assertOrganizerOnly();
     const body = await readJsonBody(req);
     const prioRaw = readOptionalString(body, 'priority', 20) || 'info';
     const priority = prioRaw === 'urgent' || prioRaw === 'important' ? prioRaw : 'info';
@@ -699,6 +876,12 @@ export async function handleAdminRoutes(
       message: readRequiredString(body, 'message', 5, 500),
       priority,
     });
+    broadcastLiveEvent('announcement', {
+      id: announcement.id,
+      title: announcement.title,
+      message: announcement.message,
+      priority: announcement.priority,
+    });
     recordAuditLog('ANNOUNCEMENT_CREATED', 'announcement', String(announcement.id), announcement.title);
     sendJson(res, 201, { announcement });
     return true;
@@ -706,6 +889,7 @@ export async function handleAdminRoutes(
 
   const annPatchMatch = pathname.match(/^\/api\/admin\/announcements\/(\d+)$/);
   if (method === 'PATCH' && annPatchMatch) {
+    assertOrganizerOnly();
     const id = Number.parseInt(annPatchMatch[1], 10);
     const body = await readJsonBody(req);
     if (typeof body.isActive !== 'boolean') {
@@ -723,6 +907,7 @@ export async function handleAdminRoutes(
 
   const annDeleteMatch = pathname.match(/^\/api\/admin\/announcements\/(\d+)$/);
   if (method === 'DELETE' && annDeleteMatch) {
+    assertOrganizerOnly();
     const id = Number.parseInt(annDeleteMatch[1], 10);
     if (!deleteAnnouncement(id)) {
       sendJson(res, 404, { error: `Announcement #${id} not found` });
@@ -736,6 +921,7 @@ export async function handleAdminRoutes(
   if (method === 'POST' && pathname === '/api/admin/results') {
     const body = await readJsonBody(req);
     const eventId = readRequiredString(body, 'eventId', 2, 60);
+    assertEventAccess(eventId);
     try {
       const result = createEventResult({
         eventId,
@@ -745,6 +931,13 @@ export async function handleAdminRoutes(
         branch: readRequiredString(body, 'branch', 2, 60),
         rollNo: readOptionalString(body, 'rollNo', 40),
         prize: readRequiredString(body, 'prize', 2, 120),
+      });
+      broadcastLiveEvent('result', {
+        eventId: result.eventId,
+        eventTitle: result.eventTitle,
+        position: result.position,
+        winnerName: result.winnerName,
+        teamName: result.teamName,
       });
       recordAuditLog('RESULT_PUBLISHED', 'result', String(result.id), `${result.eventTitle}: ${result.position} - ${result.winnerName}`);
       sendJson(res, 201, { result });
@@ -761,11 +954,179 @@ export async function handleAdminRoutes(
   const resDeleteMatch = pathname.match(/^\/api\/admin\/results\/(\d+)$/);
   if (method === 'DELETE' && resDeleteMatch) {
     const id = Number.parseInt(resDeleteMatch[1], 10);
+    if (session.role === 'coordinator') {
+      const existing = listEventResults().find((r) => r.id === id);
+      if (existing) {
+        assertEventAccess(existing.eventId);
+      }
+    }
     if (!deleteEventResult(id)) {
       sendJson(res, 404, { error: `Result #${id} not found` });
       return true;
     }
     recordAuditLog('RESULT_DELETED', 'result', String(id), 'Deleted published result');
+    sendJson(res, 200, { deleted: true, id });
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/api/admin/leaderboard') {
+    const body = await readJsonBody(req);
+    const eventId = readRequiredString(body, 'eventId', 2, 60);
+    assertEventAccess(eventId);
+    const placementPoints = Number(body.placementPoints ?? 0);
+    const killPoints = Number(body.killPoints ?? 0);
+    const scorePoints =
+      body.scorePoints !== undefined && body.scorePoints !== null ? Number(body.scorePoints) : undefined;
+    if (!Number.isFinite(placementPoints) || !Number.isFinite(killPoints)) {
+      throw new HttpError(400, 'placementPoints and killPoints must be valid numbers');
+    }
+    try {
+      const entry = upsertLeaderboardEntry({
+        id: typeof body.id === 'number' && body.id > 0 ? body.id : undefined,
+        eventId,
+        teamOrPlayer: readRequiredString(body, 'teamOrPlayer', 2, 100),
+        squadMembers: readOptionalString(body, 'squadMembers', 200),
+        placementPoints,
+        killPoints,
+        scorePoints: scorePoints !== undefined && Number.isFinite(scorePoints) ? scorePoints : undefined,
+        statusBadge: readOptionalString(body, 'statusBadge', 40),
+      });
+      broadcastLiveEvent('leaderboard', {
+        eventId: entry.eventId,
+        eventTitle: entry.eventTitle,
+        teamOrPlayer: entry.teamOrPlayer,
+        scorePoints: entry.scorePoints,
+      });
+      recordAuditLog(
+        'LEADERBOARD_UPSERTED',
+        'leaderboard',
+        String(entry.id),
+        `${entry.eventTitle}: ${entry.teamOrPlayer} (${entry.scorePoints} pts)`
+      );
+      sendJson(res, 201, { entry });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Failed to save leaderboard score';
+      if (msg.includes('does not exist')) {
+        throw new HttpError(400, msg);
+      }
+      throw error;
+    }
+    return true;
+  }
+
+  const lbDeleteMatch = pathname.match(/^\/api\/admin\/leaderboard\/(\d+)$/);
+  if (method === 'DELETE' && lbDeleteMatch) {
+    const id = Number.parseInt(lbDeleteMatch[1], 10);
+    if (session.role === 'coordinator') {
+      const existing = listLeaderboard().find((entry) => entry.id === id);
+      if (existing) {
+        assertEventAccess(existing.eventId);
+      }
+    }
+    if (!deleteLeaderboardEntry(id)) {
+      sendJson(res, 404, { error: `Leaderboard entry #${id} not found` });
+      return true;
+    }
+    broadcastLiveEvent('leaderboard', { deletedId: id });
+    recordAuditLog('LEADERBOARD_DELETED', 'leaderboard', String(id), 'Removed leaderboard entry');
+    sendJson(res, 200, { deleted: true, id });
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/api/admin/gallery') {
+    assertOrganizerOnly();
+    const body = await readJsonBody(req);
+    const imageUrl = readRequiredString(body, 'imageUrl', 5, 600);
+    if (!imageUrl.startsWith('/') && !imageUrl.startsWith('https://') && !imageUrl.startsWith('http://')) {
+      throw new HttpError(400, 'imageUrl must start with https://, http://, or /');
+    }
+    try {
+      const photo = createGalleryPhoto({
+        title: readRequiredString(body, 'title', 2, 120),
+        category: readRequiredString(body, 'category', 2, 60),
+        caption: readRequiredString(body, 'caption', 4, 300),
+        imageUrl,
+        eventId: readOptionalString(body, 'eventId', 60),
+      });
+      broadcastLiveEvent('gallery', { title: photo.title, category: photo.category });
+      recordAuditLog('GALLERY_ADDED', 'gallery', String(photo.id), `${photo.title} (${photo.category})`);
+      sendJson(res, 201, { photo });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Failed to add gallery photo';
+      if (msg.includes('does not exist')) {
+        throw new HttpError(400, msg);
+      }
+      throw error;
+    }
+    return true;
+  }
+
+  const galleryDeleteMatch = pathname.match(/^\/api\/admin\/gallery\/(\d+)$/);
+  if (method === 'DELETE' && galleryDeleteMatch) {
+    assertOrganizerOnly();
+    const id = Number.parseInt(galleryDeleteMatch[1], 10);
+    if (!deleteGalleryPhoto(id)) {
+      sendJson(res, 404, { error: `Gallery photo #${id} not found` });
+      return true;
+    }
+    recordAuditLog('GALLERY_DELETED', 'gallery', String(id), 'Deleted gallery photo');
+    sendJson(res, 200, { deleted: true, id });
+    return true;
+  }
+
+  const feedbackDeleteMatch = pathname.match(/^\/api\/admin\/feedback\/(\d+)$/);
+  if (method === 'DELETE' && feedbackDeleteMatch) {
+    assertOrganizerOnly();
+    const id = Number.parseInt(feedbackDeleteMatch[1], 10);
+    if (!deleteFeedback(id)) {
+      sendJson(res, 404, { error: `Feedback #${id} not found` });
+      return true;
+    }
+    recordAuditLog('FEEDBACK_DELETED', 'feedback', String(id), 'Moderated student feedback entry');
+    sendJson(res, 200, { deleted: true, id });
+    return true;
+  }
+
+  if (method === 'GET' && pathname === '/api/admin/coordinators') {
+    assertOrganizerOnly();
+    sendJson(res, 200, { coordinatorKeys: listCoordinatorKeys() });
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/api/admin/coordinators') {
+    assertOrganizerOnly();
+    const body = await readJsonBody(req);
+    const label = readRequiredString(body, 'label', 2, 100);
+    const eventId = readRequiredString(body, 'eventId', 2, 60);
+    const pin = readRequiredString(body, 'pin', 4, 32);
+    try {
+      const coordinatorKey = createCoordinatorKey({ label, eventId, pin });
+      recordAuditLog(
+        'COORDINATOR_KEY_CREATED',
+        'coordinator_key',
+        eventId,
+        `Issued scoped PIN for ${coordinatorKey.label} (${coordinatorKey.eventTitle})`
+      );
+      sendJson(res, 201, { coordinatorKey });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Failed to create coordinator PIN';
+      if (msg.includes('does not exist')) {
+        throw new HttpError(400, msg);
+      }
+      throw error;
+    }
+    return true;
+  }
+
+  const coordDeleteMatch = pathname.match(/^\/api\/admin\/coordinators\/(\d+)$/);
+  if (method === 'DELETE' && coordDeleteMatch) {
+    assertOrganizerOnly();
+    const id = Number.parseInt(coordDeleteMatch[1], 10);
+    if (!deleteCoordinatorKey(id)) {
+      sendJson(res, 404, { error: `Coordinator PIN #${id} not found` });
+      return true;
+    }
+    recordAuditLog('COORDINATOR_KEY_REVOKED', 'coordinator_key', String(id), 'Revoked coordinator PIN');
     sendJson(res, 200, { deleted: true, id });
     return true;
   }

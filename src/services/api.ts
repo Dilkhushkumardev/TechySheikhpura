@@ -69,6 +69,65 @@ export interface EventResultRecord {
   announcedAt: string;
 }
 
+export type AdminRole = 'organizer' | 'coordinator';
+
+export interface AdminSessionContext {
+  role: AdminRole;
+  eventScope?: string;
+  label: string;
+}
+
+export interface LeaderboardEntryRecord {
+  id: number;
+  eventId: string;
+  eventTitle: string;
+  category: string;
+  teamOrPlayer: string;
+  squadMembers: string | null;
+  placementPoints: number;
+  killPoints: number;
+  scorePoints: number;
+  statusBadge: string;
+  updatedAt: string;
+}
+
+export interface GalleryPhotoRecord {
+  id: number;
+  title: string;
+  category: string;
+  caption: string;
+  imageUrl: string;
+  eventId: string | null;
+  createdAt: string;
+}
+
+export interface EventFeedbackRecord {
+  id: number;
+  eventId: string;
+  eventTitle: string;
+  studentName: string;
+  rollNo: string | null;
+  rating: number;
+  reviewText: string;
+  createdAt: string;
+}
+
+export interface FeedbackSummaryRecord {
+  eventId: string;
+  eventTitle: string;
+  totalReviews: number;
+  avgRating: number;
+}
+
+export interface CoordinatorKeyRecord {
+  id: number;
+  label: string;
+  eventId: string;
+  eventTitle: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
 export interface DatabaseDiagnostics {
   dbPath: string;
   sqliteVersion?: string;
@@ -99,6 +158,9 @@ export interface HealthStats {
   organizers?: number;
   announcements?: number;
   results?: number;
+  leaderboard?: number;
+  gallery?: number;
+  feedback?: number;
 }
 
 export interface FestBundleResponse {
@@ -111,6 +173,9 @@ export interface FestBundleResponse {
   organizers: OrganizerMember[];
   announcements: AnnouncementRecord[];
   results: EventResultRecord[];
+  leaderboard?: LeaderboardEntryRecord[];
+  gallery?: GalleryPhotoRecord[];
+  feedbackSummary?: FeedbackSummaryRecord[];
   activityStream: ActivityItem[];
   stats: HealthStats;
 }
@@ -313,6 +378,12 @@ export interface AdminDashboardData {
   organizers: OrganizerMember[];
   announcements: AnnouncementRecord[];
   results: EventResultRecord[];
+  leaderboard?: LeaderboardEntryRecord[];
+  gallery?: GalleryPhotoRecord[];
+  feedback?: EventFeedbackRecord[];
+  feedbackSummary?: FeedbackSummaryRecord[];
+  coordinatorKeys?: CoordinatorKeyRecord[];
+  session?: AdminSessionContext;
   festInfo: FestInfoPayload;
   passes: FestPass[];
   auditLogs: AuditLogRecord[];
@@ -457,6 +528,9 @@ export interface AdminAuthResponse {
   authenticated: boolean;
   token: string;
   expiresAt: string;
+  role?: AdminRole;
+  eventScope?: string;
+  label?: string;
 }
 
 export function verifyAdminPin(pin: string): Promise<AdminAuthResponse> {
@@ -809,5 +883,251 @@ export function deleteAdminResult(
     method: 'DELETE',
     headers: adminAuthHeaders(token),
   });
+}
+
+export function fetchLeaderboard(
+  eventId?: string
+): Promise<{ leaderboard: LeaderboardEntryRecord[] }> {
+  const query = eventId?.trim() ? `?eventId=${encodeURIComponent(eventId.trim())}` : '';
+  return requestJson(`/api/leaderboard${query}`);
+}
+
+export function upsertAdminLeaderboard(
+  token: string,
+  payload: {
+    id?: number;
+    eventId: string;
+    teamOrPlayer: string;
+    squadMembers?: string;
+    placementPoints: number;
+    killPoints: number;
+    scorePoints?: number;
+    statusBadge?: string;
+  }
+): Promise<{ entry: LeaderboardEntryRecord }> {
+  return requestJson('/api/admin/leaderboard', {
+    method: 'POST',
+    headers: adminAuthHeaders(token),
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteAdminLeaderboard(
+  token: string,
+  id: number
+): Promise<{ deleted: boolean; id: number }> {
+  return requestJson(`/api/admin/leaderboard/${id}`, {
+    method: 'DELETE',
+    headers: adminAuthHeaders(token),
+  });
+}
+
+export function fetchGalleryPhotos(
+  category?: string
+): Promise<{ gallery: GalleryPhotoRecord[] }> {
+  const query = category?.trim() && category !== 'All'
+    ? `?category=${encodeURIComponent(category.trim())}`
+    : '';
+  return requestJson(`/api/gallery${query}`);
+}
+
+export function createAdminGalleryPhoto(
+  token: string,
+  payload: {
+    title: string;
+    category: string;
+    caption: string;
+    imageUrl: string;
+    eventId?: string;
+  }
+): Promise<{ photo: GalleryPhotoRecord }> {
+  return requestJson('/api/admin/gallery', {
+    method: 'POST',
+    headers: adminAuthHeaders(token),
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteAdminGalleryPhoto(
+  token: string,
+  id: number
+): Promise<{ deleted: boolean; id: number }> {
+  return requestJson(`/api/admin/gallery/${id}`, {
+    method: 'DELETE',
+    headers: adminAuthHeaders(token),
+  });
+}
+
+export function fetchEventFeedback(
+  eventId?: string
+): Promise<{ feedback: EventFeedbackRecord[]; summary: FeedbackSummaryRecord[] }> {
+  const query = eventId?.trim() ? `?eventId=${encodeURIComponent(eventId.trim())}` : '';
+  return requestJson(`/api/feedback${query}`);
+}
+
+export function submitEventFeedback(payload: {
+  eventId: string;
+  studentName: string;
+  rollNo?: string;
+  rating: number;
+  reviewText: string;
+}): Promise<{ feedback: EventFeedbackRecord; summary: FeedbackSummaryRecord[] }> {
+  return requestJson('/api/feedback', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteAdminFeedback(
+  token: string,
+  id: number
+): Promise<{ deleted: boolean; id: number }> {
+  return requestJson(`/api/admin/feedback/${id}`, {
+    method: 'DELETE',
+    headers: adminAuthHeaders(token),
+  });
+}
+
+export function bulkCheckInRegistrations(
+  token: string,
+  regIds: string[],
+  checkedIn: boolean
+): Promise<{ updatedCount: number; checkedIn: boolean }> {
+  return requestJson('/api/admin/registrations/bulk-checkin', {
+    method: 'POST',
+    headers: adminAuthHeaders(token),
+    body: JSON.stringify({ regIds, checkedIn }),
+  });
+}
+
+export function bulkCheckInTeams(
+  token: string,
+  teamIds: string[],
+  checkedIn: boolean
+): Promise<{ updatedCount: number; checkedIn: boolean }> {
+  return requestJson('/api/admin/teams/bulk-checkin', {
+    method: 'POST',
+    headers: adminAuthHeaders(token),
+    body: JSON.stringify({ teamIds, checkedIn }),
+  });
+}
+
+export function listAdminCoordinators(
+  token: string
+): Promise<{ coordinatorKeys: CoordinatorKeyRecord[] }> {
+  return requestJson('/api/admin/coordinators', {
+    headers: adminAuthHeaders(token),
+  });
+}
+
+export function createAdminCoordinator(
+  token: string,
+  payload: { label: string; eventId: string; pin: string }
+): Promise<{ coordinatorKey: CoordinatorKeyRecord }> {
+  return requestJson('/api/admin/coordinators', {
+    method: 'POST',
+    headers: adminAuthHeaders(token),
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteAdminCoordinator(
+  token: string,
+  id: number
+): Promise<{ deleted: boolean; id: number }> {
+  return requestJson(`/api/admin/coordinators/${id}`, {
+    method: 'DELETE',
+    headers: adminAuthHeaders(token),
+  });
+}
+
+export async function downloadDatabaseJsonSnapshot(token: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/api/admin/db/export.json`, {
+    headers: adminAuthHeaders(token),
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, 'Failed to download JSON snapshot');
+  }
+  const text = await response.text();
+  const blob = new Blob([text], { type: 'application/json;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `techysheikhpura-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function restoreDatabaseJsonSnapshot(
+  token: string,
+  snapshot: Record<string, unknown>
+): Promise<{ ok: boolean; restoredTeams: number; restoredRegistrations: number; restoredResults: number }> {
+  return requestJson('/api/admin/db/restore.json', {
+    method: 'POST',
+    headers: adminAuthHeaders(token),
+    body: JSON.stringify(snapshot),
+  });
+}
+
+export type FestLiveEventType =
+  | 'connected'
+  | 'announcement'
+  | 'result'
+  | 'leaderboard'
+  | 'gallery'
+  | 'feedback'
+  | 'registration'
+  | 'team';
+
+export interface FestLiveEventPayload {
+  type: FestLiveEventType;
+  timestamp?: string;
+  [key: string]: unknown;
+}
+
+export function subscribeFestLiveStream(
+  onEvent: (event: FestLiveEventPayload) => void
+): () => void {
+  if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
+    return () => {};
+  }
+
+  let closed = false;
+  let source: EventSource | null = null;
+  const eventTypes: FestLiveEventType[] = [
+    'connected',
+    'announcement',
+    'result',
+    'leaderboard',
+    'gallery',
+    'feedback',
+    'registration',
+    'team',
+  ];
+
+  try {
+    source = new EventSource(`${API_BASE}/api/stream`);
+    for (const type of eventTypes) {
+      source.addEventListener(type, (evt) => {
+        if (closed || !(evt instanceof MessageEvent)) return;
+        try {
+          const parsed = JSON.parse(evt.data) as FestLiveEventPayload;
+          onEvent({ ...parsed, type });
+        } catch {
+          onEvent({ type });
+        }
+      });
+    }
+    source.onerror = () => {
+      // EventSource automatically reconnects if backend restarts; stay quiet on static hosts
+    };
+  } catch {
+    return () => {};
+  }
+
+  return () => {
+    closed = true;
+    source?.close();
+  };
 }
 

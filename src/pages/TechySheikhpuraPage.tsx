@@ -22,7 +22,10 @@ import {
   Search,
   ShieldCheck,
   Users,
-  ArrowUp
+  ArrowUp,
+  Compass,
+  Star,
+  X
 } from 'lucide-react';
 import { ParticleCanvas } from '../components/common/ParticleCanvas';
 import {
@@ -42,12 +45,21 @@ import {
 } from '../data/techySheikhpuraData';
 import {
   fetchFestBundle,
+  subscribeFestLiveStream,
   type ActivityItem,
   type AnnouncementRecord,
   type EventResultRecord,
   type FaqItem,
-  type FestInfoPayload
+  type FeedbackSummaryRecord,
+  type FestInfoPayload,
+  type GalleryPhotoRecord,
+  type LeaderboardEntryRecord
 } from '../services/api';
+import {
+  getOfflineFeedbackSummary,
+  getOfflineGallery,
+  getOfflineLeaderboard
+} from '../services/offlineStorage';
 
 function renderClubIcon(icon: CampusClub['icon'], colorClass: string) {
   switch (icon) {
@@ -119,6 +131,10 @@ import { HelpdeskSection } from '../components/techy/HelpdeskSection';
 import { PassBookingModal } from '../components/techy/PassBookingModal';
 import { EventDetailModal } from '../components/techy/EventDetailModal';
 import { TechyLogo } from '../components/techy/TechyLogo';
+import { FestScoreboardSection } from '../components/techy/FestScoreboardSection';
+import { FestGallerySection } from '../components/techy/FestGallerySection';
+import { CampusVenueModal } from '../components/techy/CampusVenueModal';
+import { TechyBotWidget } from '../components/techy/TechyBotWidget';
 
 const INITIAL_ACTIVITY_STREAM: ActivityItem[] = [
   { id: 1, name: "Team CyberKnights", branch: "CSE 3rd Yr", action: "crowned Champions of HackArena (24H Sprint)", time: "Sep 29", createdAt: "" },
@@ -141,6 +157,11 @@ export const TechySheikhpuraPage: React.FC = () => {
   const [announcements, setAnnouncements] = useState<AnnouncementRecord[]>([]);
   const [results, setResults] = useState<EventResultRecord[]>(FEST_RESULTS as unknown as EventResultRecord[]);
   const [activityStream, setActivityStream] = useState<ActivityItem[]>(INITIAL_ACTIVITY_STREAM);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntryRecord[]>(() => getOfflineLeaderboard());
+  const [gallery, setGallery] = useState<GalleryPhotoRecord[]>(() => getOfflineGallery());
+  const [feedbackSummary, setFeedbackSummary] = useState<FeedbackSummaryRecord[]>(() =>
+    getOfflineFeedbackSummary()
+  );
 
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -149,6 +170,9 @@ export const TechySheikhpuraPage: React.FC = () => {
   const [selectedPassId, setSelectedPassId] = useState<string>('all-events-pass');
   const [bookingEvent, setBookingEvent] = useState<FestEvent | null>(null);
   const [activeEventForModal, setActiveEventForModal] = useState<FestEvent | null>(null);
+  const [campusMapOpen, setCampusMapOpen] = useState(false);
+  const [campusMapVenue, setCampusMapVenue] = useState<string | null>(null);
+  const [liveToast, setLiveToast] = useState<{ id: number; title: string; detail: string } | null>(null);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
@@ -160,27 +184,76 @@ export const TechySheikhpuraPage: React.FC = () => {
   // Hydrate catalog & live registration ticker from SQLite backend
   useEffect(() => {
     let cancelled = false;
+    const applyBundle = (bundle: Awaited<ReturnType<typeof fetchFestBundle>>) => {
+      if (cancelled) return;
+      setFestInfo(bundle.festInfo);
+      if (bundle.events.length > 0) setEvents(bundle.events);
+      if (bundle.passes.length > 0) setPasses(bundle.passes);
+      if (bundle.schedule.length > 0) setSchedule(bundle.schedule);
+      if (bundle.faqs.length > 0) setFaqs(bundle.faqs);
+      if (bundle.clubs.length > 0) setClubs(bundle.clubs);
+      if (bundle.organizers.length > 0) setOrganizers(bundle.organizers);
+      setAnnouncements(bundle.announcements);
+      if (bundle.results.length > 0) setResults(bundle.results);
+      if (bundle.leaderboard && bundle.leaderboard.length > 0) setLeaderboard(bundle.leaderboard);
+      if (bundle.gallery && bundle.gallery.length > 0) setGallery(bundle.gallery);
+      if (bundle.feedbackSummary && bundle.feedbackSummary.length > 0) {
+        setFeedbackSummary(bundle.feedbackSummary);
+      }
+      if (bundle.activityStream.length > 0) setActivityStream(bundle.activityStream);
+    };
+
     fetchFestBundle()
-      .then((bundle) => {
-        if (cancelled) return;
-        setFestInfo(bundle.festInfo);
-        if (bundle.events.length > 0) setEvents(bundle.events);
-        if (bundle.passes.length > 0) setPasses(bundle.passes);
-        if (bundle.schedule.length > 0) setSchedule(bundle.schedule);
-        if (bundle.faqs.length > 0) setFaqs(bundle.faqs);
-        if (bundle.clubs.length > 0) setClubs(bundle.clubs);
-        if (bundle.organizers.length > 0) setOrganizers(bundle.organizers);
-        setAnnouncements(bundle.announcements);
-        if (bundle.results.length > 0) setResults(bundle.results);
-        if (bundle.activityStream.length > 0) setActivityStream(bundle.activityStream);
-      })
+      .then(applyBundle)
       .catch(() => {
         // Static baseline remains active seamlessly if offline
       });
+
+    const unsubscribe = subscribeFestLiveStream((evt) => {
+      if (cancelled || evt.type === 'connected') return;
+
+      let title = 'Live Fest Update';
+      let detail = 'Real-time data updated from organizer desk.';
+      if (evt.type === 'announcement') {
+        title = String(evt.title || 'New Campus Announcement');
+        detail = String(evt.message || 'Check notices banner above.');
+      } else if (evt.type === 'result') {
+        title = `Winner Announced • ${String(evt.eventTitle || '')}`;
+        detail = `${String(evt.position || 'Winner')} — ${String(evt.winnerName || '')}`;
+      } else if (evt.type === 'leaderboard') {
+        title = 'Scoreboard Updated';
+        detail = `${String(evt.teamOrPlayer || 'Points updated')} (${String(evt.scorePoints ?? '')} pts)`;
+      } else if (evt.type === 'gallery') {
+        title = 'New Photo Highlight Added';
+        detail = String(evt.title || 'Check out the fest gallery.');
+      } else if (evt.type === 'feedback') {
+        title = `New ${String(evt.rating ?? 5)}★ Event Review`;
+        detail = `${String(evt.studentName || 'Student')} reviewed ${String(evt.eventTitle || 'an event')}`;
+      } else if (evt.type === 'registration') {
+        title = 'New Free Pass Booked';
+        detail = `${String(evt.fullName || 'Delegate')} (${String(evt.passName || 'Pass')})`;
+      } else if (evt.type === 'team') {
+        title = 'New Squad Registered';
+        detail = `${String(evt.teamName || 'Squad')} entered ${String(evt.eventTitle || 'event')}`;
+      }
+
+      setLiveToast({ id: Date.now(), title, detail });
+      if (evt.type !== 'registration' && evt.type !== 'team') {
+        fetchFestBundle().then(applyBundle).catch(() => {});
+      }
+    });
+
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (!liveToast) return;
+    const timer = window.setTimeout(() => setLiveToast(null), 6500);
+    return () => window.clearTimeout(timer);
+  }, [liveToast]);
 
   // Mouse spotlight glow tracking
   useEffect(() => {
@@ -330,6 +403,27 @@ export const TechySheikhpuraPage: React.FC = () => {
           background: `radial-gradient(650px circle at ${mousePos.x}px ${mousePos.y}px, rgba(212, 93, 140, 0.09), transparent 80%)`
         }}
       />
+
+      {/* Floating Live SSE Event Notification Toast */}
+      {liveToast && (
+        <div className="fixed top-24 right-5 z-50 max-w-sm rounded-2xl bg-[#0b0a14]/95 backdrop-blur-xl border border-emerald-400/50 shadow-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-right-4">
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping mt-1.5 shrink-0" />
+          <div className="flex-1 min-w-0 text-xs font-mono">
+            <strong className="text-emerald-300 block uppercase tracking-wide truncate">
+              {liveToast.title}
+            </strong>
+            <p className="text-slate-200 mt-0.5 leading-relaxed">{liveToast.detail}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLiveToast(null)}
+            aria-label="Dismiss live notification"
+            className="p-1 rounded-lg text-slate-400 hover:text-white transition-colors"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Floating Bottom-Right HUD Actions (Back to Top + Audio FX) */}
       <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5">
@@ -486,6 +580,19 @@ export const TechySheikhpuraPage: React.FC = () => {
               <Clock className="w-4 h-4 text-emerald-400" />
               <span>Schedule</span>
             </a>
+
+            <button
+              type="button"
+              onClick={() => {
+                playClickSound();
+                setCampusMapVenue(null);
+                setCampusMapOpen(true);
+              }}
+              className="px-6 py-4 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 border border-fuchsia-500/35 hover:border-fuchsia-400 font-bold text-xs uppercase tracking-wider transition-colors flex items-center gap-2"
+            >
+              <Compass className="w-4 h-4 text-fuchsia-400" />
+              <span>Campus Map</span>
+            </button>
           </div>
 
           {/* Live Activity Toast Banner (Centered) */}
@@ -766,14 +873,26 @@ export const TechySheikhpuraPage: React.FC = () => {
                       {ev.description}
                     </p>
 
-                    <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-xs text-white font-mono flex items-center justify-between">
-                      <div className="flex items-center gap-1.5 font-bold">
+                    <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-xs text-white font-mono flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 font-bold min-w-0">
                         <Award className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span>{ev.prizes}</span>
+                        <span className="truncate">{ev.prizes}</span>
                       </div>
-                      <span className="text-[10px] text-emerald-300 font-bold bg-emerald-500/15 px-2 py-0.5 rounded border border-emerald-500/35">
-                        FREE ENTRY
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {(() => {
+                          const stat = feedbackSummary.find((f) => f.eventId === ev.id);
+                          if (!stat || stat.totalReviews === 0) return null;
+                          return (
+                            <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-300 font-bold bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-400/35">
+                              <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                              <span>{stat.avgRating}</span>
+                            </span>
+                          );
+                        })()}
+                        <span className="text-[10px] text-emerald-300 font-bold bg-emerald-500/15 px-2 py-0.5 rounded border border-emerald-500/35">
+                          FREE ENTRY
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1076,6 +1195,14 @@ export const TechySheikhpuraPage: React.FC = () => {
       <div className="cyber-section-divider" aria-hidden="true" />
 
       {/* =========================================================================
+          LIVE ESPORTS & HACKATHON SCOREBOARD + FEST PHOTO GALLERY
+          ========================================================================= */}
+      <FestScoreboardSection entries={leaderboard} />
+      <FestGallerySection photos={gallery} />
+
+      <div className="cyber-section-divider" aria-hidden="true" />
+
+      {/* =========================================================================
           SECTION 5: SCHEDULE & TIMELINE (DAY 1 VS DAY 2)
           ========================================================================= */}
       <section id="schedule" className="scroll-mt-28 py-24 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto space-y-12">
@@ -1237,10 +1364,37 @@ export const TechySheikhpuraPage: React.FC = () => {
       <EventDetailModal
         event={activeEventForModal}
         onClose={() => setActiveEventForModal(null)}
+        onOpenCampusMap={(venue) => {
+          setCampusMapVenue(venue);
+          setCampusMapOpen(true);
+        }}
         onRegister={(eventId) => {
           const matched = events.find((e) => e.id === eventId) ?? activeEventForModal;
           handleOpenPass(eventId.startsWith('esports-') ? 'esports-pass' : 'all-events-pass', matched);
         }}
+      />
+
+      {/* Interactive GEC Sheikhpura Campus Map & Venue Guide */}
+      <CampusVenueModal
+        isOpen={campusMapOpen}
+        onClose={() => setCampusMapOpen(false)}
+        events={events}
+        initialVenue={campusMapVenue}
+        onSelectEvent={(ev) => setActiveEventForModal(ev)}
+      />
+
+      {/* Smart 24x7 TechyBot Assistant (Offline + Live DB Lookup) */}
+      <TechyBotWidget
+        festInfo={festInfo}
+        events={events}
+        schedule={schedule}
+        faqs={faqs}
+        results={results}
+        onOpenCampusMap={() => {
+          setCampusMapVenue(null);
+          setCampusMapOpen(true);
+        }}
+        onOpenRegister={() => handleOpenPass('all-events-pass', null)}
       />
     </div>
   );

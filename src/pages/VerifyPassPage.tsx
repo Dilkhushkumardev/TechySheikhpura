@@ -6,25 +6,37 @@ import {
   CheckCircle2,
   Clock,
   Loader2,
+  MessageSquarePlus,
   Printer,
   Search,
   ShieldCheck,
   ShieldX,
+  Star,
   Ticket,
+  Trophy,
   Users,
 } from 'lucide-react';
-import { FEST_INFO } from '../data/techySheikhpuraData';
+import { FEST_EVENTS, FEST_INFO, FEST_RESULTS, type FestEvent } from '../data/techySheikhpuraData';
 import {
   ApiError,
+  fetchFestBundle,
+  submitEventFeedback,
   verifyRegistrations,
   verifyTeamRegistrations,
+  type EventResultRecord,
+  type FeedbackSummaryRecord,
   type RegistrationRecord,
   type TeamRegistrationRecord,
   type VerifySignatureStatus,
 } from '../services/api';
 import { DelegateQrSvg } from '../components/techy/DelegateQrSvg';
 import type { BookedPassData } from '../components/techy/PassBookingModal';
-import { getOfflineRegistrations, getOfflineTeams } from '../services/offlineStorage';
+import {
+  getOfflineFeedbackSummary,
+  getOfflineRegistrations,
+  getOfflineTeams,
+  submitOfflineFeedback,
+} from '../services/offlineStorage';
 import { downloadDigitalCertificate } from '../utils/certificateGenerator';
 
 function loadRecentLocalIds(): string[] {
@@ -94,6 +106,48 @@ export const VerifyPassPage: React.FC = () => {
   const [signatureStatus, setSignatureStatus] = useState<VerifySignatureStatus | null>(null);
   const [downloadingCertId, setDownloadingCertId] = useState<string | null>(null);
   const [recentIds] = useState<string[]>(() => loadRecentLocalIds());
+
+  // Published winner results + event catalog for Gold certificate auto-upgrade & feedback form
+  const [publishedResults, setPublishedResults] = useState<EventResultRecord[]>(() =>
+    FEST_RESULTS.map((r) => ({
+      ...r,
+      branch: 'CSE',
+      rollNo: null,
+      prize: 'Official Winner',
+      announcedAt: '',
+    }))
+  );
+  const [eventsCatalog, setEventsCatalog] = useState<FestEvent[]>(FEST_EVENTS);
+  const [ratingSummary, setRatingSummary] = useState<FeedbackSummaryRecord[]>(() =>
+    getOfflineFeedbackSummary()
+  );
+
+  // Student 5-star feedback form state (tracks user edits separately from auto-prefill)
+  const [fbEventOverride, setFbEventOverride] = useState<string | null>(null);
+  const [fbNameOverride, setFbNameOverride] = useState<string | null>(null);
+  const [fbRollOverride, setFbRollOverride] = useState<string | null>(null);
+  const [fbRating, setFbRating] = useState<number>(5);
+  const [fbReview, setFbReview] = useState('');
+  const [fbSubmitting, setFbSubmitting] = useState(false);
+  const [fbMessage, setFbMessage] = useState<string | null>(null);
+  const [fbError, setFbError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchFestBundle()
+      .then((bundle) => {
+        if (!active) return;
+        if (bundle.results?.length) setPublishedResults(bundle.results);
+        if (bundle.events?.length) setEventsCatalog(bundle.events);
+        if (bundle.feedbackSummary?.length) setRatingSummary(bundle.feedbackSummary);
+      })
+      .catch(() => {
+        // Offline / static demo mode already uses fallback state
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const runSearch = useCallback(async (term: string, sig?: string) => {
     const clean = term.trim();
@@ -210,6 +264,80 @@ export const VerifyPassPage: React.FC = () => {
 
   const hasAnyMatches = (results && results.length > 0) || (teamResults && teamResults.length > 0);
   const searchedAndEmpty = results !== null && teamResults !== null && results.length === 0 && teamResults.length === 0;
+
+  const findWinnerForRegistration = (reg: RegistrationRecord): EventResultRecord | undefined => {
+    const roll = reg.rollNo.trim().toUpperCase();
+    const name = reg.fullName.trim().toLowerCase();
+    const team = reg.teamName?.trim().toLowerCase();
+    return publishedResults.find((res) => {
+      if (reg.eventId && res.eventId !== reg.eventId) return false;
+      const rollMatch = Boolean(res.rollNo && res.rollNo.trim().toUpperCase() === roll);
+      const nameMatch = res.winnerName.trim().toLowerCase() === name;
+      const teamMatch = Boolean(team && res.teamName && res.teamName.trim().toLowerCase() === team);
+      return rollMatch || nameMatch || teamMatch;
+    });
+  };
+
+  const findWinnerForTeam = (team: TeamRegistrationRecord): EventResultRecord | undefined => {
+    const tName = team.teamName.trim().toLowerCase();
+    const leaderRoll = team.leaderRoll.trim().toUpperCase();
+    const memberRolls = new Set([leaderRoll, ...team.members.map((m) => m.rollNo.trim().toUpperCase())]);
+    return publishedResults.find((res) => {
+      if (res.eventId !== team.eventId) return false;
+      const teamMatch = Boolean(res.teamName && res.teamName.trim().toLowerCase() === tName);
+      const rollMatch = Boolean(res.rollNo && memberRolls.has(res.rollNo.trim().toUpperCase()));
+      return teamMatch || rollMatch;
+    });
+  };
+
+  const fbEventId =
+    fbEventOverride ??
+    results?.[0]?.eventId ??
+    teamResults?.[0]?.eventId ??
+    eventsCatalog[0]?.id ??
+    'hackarena';
+  const fbName = fbNameOverride ?? results?.[0]?.fullName ?? teamResults?.[0]?.leaderName ?? '';
+  const fbRollNo = fbRollOverride ?? results?.[0]?.rollNo ?? teamResults?.[0]?.leaderRoll ?? '';
+
+  const handleFeedbackSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFbError(null);
+    setFbMessage(null);
+    if (fbName.trim().length < 2) {
+      setFbError('Enter your name (at least 2 characters).');
+      return;
+    }
+    if (fbReview.trim().length < 5) {
+      setFbError('Please write a short review (at least 5 characters).');
+      return;
+    }
+    setFbSubmitting(true);
+    try {
+      const payload = {
+        eventId: fbEventId,
+        studentName: fbName.trim(),
+        rollNo: fbRollNo.trim() || undefined,
+        rating: fbRating,
+        reviewText: fbReview.trim(),
+      };
+      try {
+        const res = await submitEventFeedback(payload);
+        setRatingSummary(res.summary);
+      } catch (err) {
+        if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+          throw err;
+        }
+        const off = submitOfflineFeedback(payload);
+        setRatingSummary(off.summary);
+      }
+      setFbMessage(`Thanks ${fbName.trim()}! Your ${fbRating}-star review was recorded.`);
+      setFbReview('');
+    } catch (err) {
+      setFbError(err instanceof Error ? err.message : 'Unable to submit feedback.');
+    } finally {
+      setFbSubmitting(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#020003] text-slate-100 px-4 sm:px-6 lg:px-8 py-10 relative overflow-hidden">
@@ -334,10 +462,16 @@ export const VerifyPassPage: React.FC = () => {
             )}
 
             {/* Individual Delegate Passes */}
-            {results && results.map((reg) => (
+            {results && results.map((reg) => {
+              const winnerMatch = findWinnerForRegistration(reg);
+              return (
               <div
                 key={reg.regId}
-                className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#0b0b11] via-[#1a0b24] to-[#020003] border-2 border-fuchsia-500/45 shadow-2xl space-y-5"
+                className={`p-6 sm:p-8 rounded-3xl shadow-2xl space-y-5 border-2 ${
+                  winnerMatch
+                    ? 'bg-gradient-to-br from-[#1b1203] via-[#120902] to-[#020003] border-amber-400/60'
+                    : 'bg-gradient-to-br from-[#0b0b11] via-[#1a0b24] to-[#020003] border-fuchsia-500/45'
+                }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-4">
                   <div className="space-y-1">
@@ -412,6 +546,22 @@ export const VerifyPassPage: React.FC = () => {
                   )}
                 </div>
 
+                {winnerMatch && (
+                  <div className="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 text-xs font-mono text-amber-200">
+                      <Trophy className="w-5 h-5 text-amber-400 shrink-0" />
+                      <div>
+                        <strong className="text-amber-300 block uppercase tracking-wide">
+                          Gold Winner Edition Unlocked • {winnerMatch.position}
+                        </strong>
+                        <span className="text-[11px] text-amber-100/80">
+                          {winnerMatch.eventTitle} — Award: {winnerMatch.prize}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-[11px] font-mono text-slate-400">
                     Valid Dates: {FEST_INFO.dates} • {FEST_INFO.shortCollegeName}
@@ -426,20 +576,32 @@ export const VerifyPassPage: React.FC = () => {
                           recipientName: reg.fullName,
                           rollNo: reg.rollNo,
                           branch: reg.branch,
-                          eventOrPassTitle: reg.eventTitle ? `${reg.eventTitle} (${reg.passName})` : reg.passName,
+                          eventOrPassTitle: winnerMatch
+                            ? winnerMatch.eventTitle
+                            : reg.eventTitle
+                              ? `${reg.eventTitle} (${reg.passName})`
+                              : reg.passName,
                           subtitle: reg.teamName ? `Squad: ${reg.teamName}` : undefined,
                           verifySig: reg.verifyCode,
                           isTeam: false,
+                          winnerPosition: winnerMatch?.position,
+                          winnerPrize: winnerMatch?.prize,
                         })
                       }
-                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:opacity-95 text-xs font-mono font-bold text-white inline-flex items-center gap-1.5 shadow-sm transition-all"
+                      className={`px-4 py-2 rounded-xl hover:opacity-95 text-xs font-mono font-bold text-white inline-flex items-center gap-1.5 shadow-sm transition-all ${
+                        winnerMatch
+                          ? 'bg-gradient-to-r from-amber-500 to-yellow-600 text-black'
+                          : 'bg-gradient-to-r from-emerald-500 to-teal-600'
+                      }`}
                     >
                       {downloadingCertId === reg.regId ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : winnerMatch ? (
+                        <Trophy className="w-3.5 h-3.5" />
                       ) : (
                         <Award className="w-3.5 h-3.5" />
                       )}
-                      <span>Download E-Certificate</span>
+                      <span>{winnerMatch ? 'Download Gold Winner Certificate' : 'Download E-Certificate'}</span>
                     </button>
                     <button
                       type="button"
@@ -452,13 +614,20 @@ export const VerifyPassPage: React.FC = () => {
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
 
             {/* Verified Squad / Team Registrations */}
-            {teamResults && teamResults.map((team) => (
+            {teamResults && teamResults.map((team) => {
+              const teamWinner = findWinnerForTeam(team);
+              return (
               <div
                 key={team.teamId}
-                className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#061411] via-[#0d0718] to-[#020003] border-2 border-emerald-500/45 shadow-2xl space-y-5"
+                className={`p-6 sm:p-8 rounded-3xl shadow-2xl space-y-5 border-2 ${
+                  teamWinner
+                    ? 'bg-gradient-to-br from-[#1b1203] via-[#120902] to-[#020003] border-amber-400/60'
+                    : 'bg-gradient-to-br from-[#061411] via-[#0d0718] to-[#020003] border-emerald-500/45'
+                }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-4">
                   <div className="space-y-1">
@@ -543,6 +712,20 @@ export const VerifyPassPage: React.FC = () => {
                   </div>
                 )}
 
+                {teamWinner && (
+                  <div className="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex flex-wrap items-center gap-2.5 text-xs font-mono text-amber-200">
+                    <Trophy className="w-5 h-5 text-amber-400 shrink-0" />
+                    <div>
+                      <strong className="text-amber-300 block uppercase tracking-wide">
+                        Squad Gold Winner Edition • {teamWinner.position}
+                      </strong>
+                      <span className="text-[11px] text-amber-100/80">
+                        {teamWinner.eventTitle} — Award: {teamWinner.prize}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
                 <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-[11px] font-mono text-slate-400">
                     Valid Dates: {FEST_INFO.dates} • {FEST_INFO.shortCollegeName}
@@ -560,16 +743,26 @@ export const VerifyPassPage: React.FC = () => {
                           eventOrPassTitle: team.eventTitle,
                           subtitle: team.projectTitle || `Verified Squad (${team.members.length + 1} Members)`,
                           isTeam: true,
+                          winnerPosition: teamWinner?.position,
+                          winnerPrize: teamWinner?.prize,
                         })
                       }
-                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:opacity-95 text-xs font-mono font-bold text-white inline-flex items-center gap-1.5 shadow-sm transition-all"
+                      className={`px-4 py-2 rounded-xl hover:opacity-95 text-xs font-mono font-bold inline-flex items-center gap-1.5 shadow-sm transition-all ${
+                        teamWinner
+                          ? 'bg-gradient-to-r from-amber-500 to-yellow-600 text-black'
+                          : 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white'
+                      }`}
                     >
                       {downloadingCertId === team.teamId ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : teamWinner ? (
+                        <Trophy className="w-3.5 h-3.5" />
                       ) : (
                         <Award className="w-3.5 h-3.5" />
                       )}
-                      <span>Download Squad Certificate</span>
+                      <span>
+                        {teamWinner ? 'Download Squad Gold Winner Certificate' : 'Download Squad Certificate'}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -582,9 +775,144 @@ export const VerifyPassPage: React.FC = () => {
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
+
+        {/* 5-Star Event Feedback & Review Form */}
+        <section className="p-6 sm:p-8 rounded-3xl bg-[#09080f]/95 border border-white/15 shadow-2xl space-y-5 print:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-amber-300 font-bold mb-1">
+                <MessageSquarePlus className="w-3.5 h-3.5" />
+                <span>Student Event Feedback &amp; Ratings</span>
+              </div>
+              <h2 className="text-xl sm:text-2xl font-black font-display text-white">
+                Rate Your TechySheikhpura Experience
+              </h2>
+            </div>
+            {(() => {
+              const currentSummary = ratingSummary.find((s) => s.eventId === fbEventId);
+              if (!currentSummary || currentSummary.totalReviews === 0) return null;
+              return (
+                <div className="px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-400/30 text-xs font-mono text-amber-200 flex items-center gap-2">
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                  <span>
+                    <strong className="text-white">{currentSummary.avgRating}/5</strong> avg ({currentSummary.totalReviews} reviews)
+                  </span>
+                </div>
+              );
+            })()}
+          </div>
+
+          <form onSubmit={handleFeedbackSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="text-[11px] font-mono uppercase text-slate-400 block mb-1.5">
+                  Select Event
+                </label>
+                <select
+                  value={fbEventId}
+                  onChange={(e) => setFbEventOverride(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-xs font-mono text-white focus:border-fuchsia-500 outline-none"
+                >
+                  {eventsCatalog.map((ev) => (
+                    <option key={ev.id} value={ev.id} className="bg-[#0b0a12]">
+                      {ev.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-mono uppercase text-slate-400 block mb-1.5">
+                  Student Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={fbName}
+                  onChange={(e) => setFbNameOverride(e.target.value)}
+                  placeholder="Your full name"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-xs font-mono text-white focus:border-fuchsia-500 outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-mono uppercase text-slate-400 block mb-1.5">
+                  Roll No (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={fbRollNo}
+                  onChange={(e) => setFbRollOverride(e.target.value)}
+                  placeholder="e.g. 230101"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-xs font-mono text-white focus:border-fuchsia-500 outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-mono uppercase text-slate-400 block">
+                Your 5-Star Rating
+              </span>
+              <div className="flex items-center gap-2">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    aria-label={`Rate ${star} stars`}
+                    onClick={() => setFbRating(star)}
+                    className={`p-2 rounded-xl border transition-all ${
+                      star <= fbRating
+                        ? 'bg-amber-500/20 border-amber-400/50 text-amber-300'
+                        : 'bg-white/5 border-white/10 text-slate-500 hover:text-slate-300'
+                    }`}
+                  >
+                    <Star className={`w-5 h-5 ${star <= fbRating ? 'fill-amber-400 text-amber-400' : ''}`} />
+                  </button>
+                ))}
+                <span className="ml-2 text-xs font-mono text-amber-300 font-bold">
+                  {fbRating} / 5 Stars
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-mono uppercase text-slate-400 block mb-1.5">
+                Event Feedback / Highlights *
+              </label>
+              <textarea
+                required
+                rows={3}
+                value={fbReview}
+                onChange={(e) => setFbReview(e.target.value)}
+                placeholder="How was the event coordination, lab/ground venue, judging, and pass verification?"
+                className="w-full px-4 py-3 rounded-xl bg-black/50 border border-white/15 text-xs font-mono text-white focus:border-fuchsia-500 outline-none resize-none"
+              />
+            </div>
+
+            {fbError && (
+              <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/35 text-xs font-mono text-rose-200">
+                {fbError}
+              </div>
+            )}
+            {fbMessage && (
+              <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-xs font-mono text-emerald-200 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{fbMessage}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={fbSubmitting}
+              className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-fuchsia-600 hover:opacity-95 text-xs font-mono font-bold text-white uppercase tracking-wider inline-flex items-center gap-2 shadow-lg transition-all disabled:opacity-60"
+            >
+              {fbSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Star className="w-4 h-4 fill-white" />}
+              <span>Submit 5-Star Feedback</span>
+            </button>
+          </form>
+        </section>
       </div>
     </div>
   );

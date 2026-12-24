@@ -30,16 +30,20 @@ export function sendCsv(res: ServerResponse, filename: string, csvText: string):
   res.end(csvText);
 }
 
-export async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+export async function readJsonBody(
+  req: IncomingMessage,
+  overrideMaxBytes?: number
+): Promise<Record<string, unknown>> {
   const { maxBodyBytes } = getServerConfig();
+  const limitBytes = overrideMaxBytes ?? maxBodyBytes;
   const chunks: Buffer[] = [];
   let totalBytes = 0;
 
   for await (const chunk of req) {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     totalBytes += buf.length;
-    if (totalBytes > maxBodyBytes) {
-      throw new HttpError(413, `Request body exceeds ${Math.round(maxBodyBytes / 1024)} KB limit`);
+    if (totalBytes > limitBytes) {
+      throw new HttpError(413, `Request body exceeds ${Math.round(limitBytes / 1024)} KB limit`);
     }
     chunks.push(buf);
   }
