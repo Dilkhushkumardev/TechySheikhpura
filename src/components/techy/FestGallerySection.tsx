@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Camera, Maximize2, X } from 'lucide-react';
 import type { GalleryPhotoRecord } from '../../services/api';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 interface FestGallerySectionProps {
   photos: GalleryPhotoRecord[];
@@ -17,6 +18,8 @@ export const FestGallerySection: React.FC<FestGallerySectionProps> = ({ photos }
 
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [selectedPhoto, setSelectedPhoto] = useState<GalleryPhotoRecord | null>(null);
+  const lightboxRef = useRef<HTMLDivElement | null>(null);
+  useDialogA11y(Boolean(selectedPhoto), lightboxRef, () => setSelectedPhoto(null));
 
   if (photos.length === 0) return null;
 
@@ -54,7 +57,7 @@ export const FestGallerySection: React.FC<FestGallerySectionProps> = ({ photos }
               key={cat}
               type="button"
               onClick={() => setActiveCategory(cat)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-mono font-bold border transition-all ${
+              className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-mono font-bold border transition-all ${
                 activeCategory === cat
                   ? 'bg-fuchsia-500/20 border-fuchsia-400/60 text-white'
                   : 'bg-white/[0.04] border-white/10 text-slate-300 hover:text-white'
@@ -108,11 +111,14 @@ export const FestGallerySection: React.FC<FestGallerySectionProps> = ({ photos }
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="gallery-lightbox-title"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-xl"
           onClick={() => setSelectedPhoto(null)}
         >
           <div
-            className="max-w-4xl w-full rounded-3xl overflow-hidden bg-[#0a0811] border border-fuchsia-500/40 shadow-2xl"
+            ref={lightboxRef}
+            tabIndex={-1}
+            className="max-w-4xl w-full rounded-3xl overflow-hidden bg-[#0a0811] border border-fuchsia-500/40 shadow-2xl focus:outline-none"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative max-h-[70vh] overflow-hidden bg-black">
@@ -129,7 +135,7 @@ export const FestGallerySection: React.FC<FestGallerySectionProps> = ({ photos }
                 type="button"
                 onClick={() => setSelectedPhoto(null)}
                 aria-label="Close photo preview"
-                className="absolute top-4 right-4 p-2 rounded-full bg-black/80 border border-white/20 text-white hover:border-fuchsia-400 transition-colors"
+                className="absolute top-3.5 right-3.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-black/80 border border-white/25 text-white hover:border-fuchsia-400 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -139,7 +145,9 @@ export const FestGallerySection: React.FC<FestGallerySectionProps> = ({ photos }
                 <span className="text-[10px] font-mono uppercase text-fuchsia-300 font-bold">
                   {selectedPhoto.category}
                 </span>
-                <h4 className="text-lg font-black font-display text-white">{selectedPhoto.title}</h4>
+                <h4 id="gallery-lightbox-title" className="text-lg font-black font-display text-white">
+                  {selectedPhoto.title}
+                </h4>
                 <p className="text-xs text-slate-300 mt-0.5">{selectedPhoto.caption}</p>
               </div>
             </div>

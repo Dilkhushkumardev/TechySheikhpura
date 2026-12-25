@@ -48,7 +48,7 @@ export const FestScoreboardSection: React.FC<FestScoreboardSectionProps> = ({ en
           <button
             type="button"
             onClick={() => setSelectedEventId('all')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-mono font-bold border transition-all ${
+            className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-mono font-bold border transition-all ${
               selectedEventId === 'all'
                 ? 'bg-fuchsia-500/20 border-fuchsia-400/60 text-white shadow-sm'
                 : 'bg-white/[0.04] border-white/10 text-slate-300 hover:text-white'
@@ -61,7 +61,7 @@ export const FestScoreboardSection: React.FC<FestScoreboardSectionProps> = ({ en
               key={track.eventId}
               type="button"
               onClick={() => setSelectedEventId(track.eventId)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-mono font-bold border transition-all ${
+              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-mono font-bold border transition-all ${
                 selectedEventId === track.eventId
                   ? 'bg-fuchsia-500/20 border-fuchsia-400/60 text-white shadow-sm'
                   : 'bg-white/[0.04] border-white/10 text-slate-300 hover:text-white'
@@ -126,14 +126,14 @@ export const FestScoreboardSection: React.FC<FestScoreboardSectionProps> = ({ en
                     </div>
                   </td>
                   <td className="py-3.5 px-4 text-slate-300">{entry.eventTitle}</td>
-                  <td className="py-3.5 px-4 text-right text-slate-200">{entry.placementPoints}</td>
-                  <td className="py-3.5 px-4 text-right text-rose-300">
+                  <td className="py-3.5 px-4 text-right text-slate-200 tabular-nums">{entry.placementPoints}</td>
+                  <td className="py-3.5 px-4 text-right text-rose-300 tabular-nums">
                     <span className="inline-flex items-center gap-1 justify-end">
                       <Crosshair className="w-3 h-3 text-rose-400" />
                       {entry.killPoints}
                     </span>
                   </td>
-                  <td className="py-3.5 px-4 text-right">
+                  <td className="py-3.5 px-4 text-right tabular-nums">
                     <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 font-black">
                       {entry.scorePoints}
                     </span>

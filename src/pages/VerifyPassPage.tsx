@@ -388,13 +388,14 @@ export const VerifyPassPage: React.FC = () => {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="e.g. TS26-GECS-..., TS26-TEAM-..., Roll No, or Team Name"
-                className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-[#0b0b11] border border-white/15 text-sm text-white font-mono focus:border-fuchsia-400 focus:outline-none"
+                aria-label="Enter Pass ID, Team ID, Roll Number, or Name"
+                className="w-full min-h-[48px] pl-11 pr-4 py-3.5 rounded-2xl bg-[#0b0b11] border border-white/15 text-sm text-white font-mono placeholder:text-slate-400 focus:border-fuchsia-400 focus:outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-purple-600 text-white font-bold text-xs font-mono uppercase tracking-wider hover:opacity-95 disabled:opacity-60 shadow-glow-fuchsia flex items-center justify-center gap-2"
+              className="min-h-[48px] px-6 py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-purple-600 text-white font-bold text-xs font-mono uppercase tracking-wider hover:opacity-95 disabled:opacity-60 shadow-glow-fuchsia flex items-center justify-center gap-2"
             >
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
               <span>Verify Now</span>
@@ -403,7 +404,7 @@ export const VerifyPassPage: React.FC = () => {
 
           {recentIds.length > 0 && (
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px] font-mono">
-              <span className="text-slate-500">Saved on this device:</span>
+              <span className="text-slate-400">Saved on this device:</span>
               {recentIds.map((itemId) => (
                 <button
                   key={itemId}
@@ -412,7 +413,7 @@ export const VerifyPassPage: React.FC = () => {
                     setQuery(itemId);
                     setSearchParams({ q: itemId });
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-fuchsia-500/20 border border-white/10 text-fuchsia-300 transition-colors"
+                  className="min-h-[36px] px-3 py-1 rounded-lg bg-white/5 hover:bg-fuchsia-500/20 border border-white/10 text-fuchsia-300 transition-colors"
                 >
                   {itemId}
                 </button>
@@ -862,10 +863,10 @@ export const VerifyPassPage: React.FC = () => {
                     type="button"
                     aria-label={`Rate ${star} stars`}
                     onClick={() => setFbRating(star)}
-                    className={`p-2 rounded-xl border transition-all ${
+                    className={`min-h-[44px] min-w-[44px] flex items-center justify-center p-2.5 rounded-xl border transition-all ${
                       star <= fbRating
                         ? 'bg-amber-500/20 border-amber-400/50 text-amber-300'
-                        : 'bg-white/5 border-white/10 text-slate-500 hover:text-slate-300'
+                        : 'bg-white/5 border-white/15 text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     <Star className={`w-5 h-5 ${star <= fbRating ? 'fill-amber-400 text-amber-400' : ''}`} />

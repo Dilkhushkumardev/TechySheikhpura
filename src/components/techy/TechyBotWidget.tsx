@@ -123,12 +123,23 @@ export const TechyBotWidget: React.FC<TechyBotWidgetProps> = ({
   ]);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (isOpen && scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    inputRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen]);
 
   const pushMessage = (msg: ChatMessage) => {
     setMessages((prev) => [...prev, msg]);
@@ -220,11 +231,15 @@ export const TechyBotWidget: React.FC<TechyBotWidgetProps> = ({
   ];
 
   return (
-    <div className="fixed bottom-5 left-5 z-40 print:hidden">
+    <div className="fixed bottom-4 left-4 sm:bottom-5 sm:left-5 z-50 print:hidden">
       {isOpen ? (
-        <div className="w-[calc(100vw-2.5rem)] sm:w-96 rounded-3xl bg-[#09080f]/95 backdrop-blur-2xl border border-fuchsia-500/45 shadow-2xl overflow-hidden flex flex-col max-h-[78vh]">
+        <div
+          role="dialog"
+          aria-label="TechyBot Fest Help Assistant"
+          className="w-[calc(100vw-2rem)] sm:w-96 rounded-3xl bg-[#09080f]/95 backdrop-blur-2xl border border-fuchsia-500/45 shadow-2xl overflow-hidden flex flex-col max-h-[78vh]"
+        >
           {/* Header */}
-          <div className="px-4 py-3.5 bg-gradient-to-r from-fuchsia-600/25 via-purple-600/20 to-emerald-500/15 border-b border-white/10 flex items-center justify-between">
+          <div className="px-4 py-3 bg-gradient-to-r from-fuchsia-600/25 via-purple-600/20 to-emerald-500/15 border-b border-white/10 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="p-2 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-300">
                 <Bot className="w-4 h-4" />
@@ -243,7 +258,7 @@ export const TechyBotWidget: React.FC<TechyBotWidgetProps> = ({
               type="button"
               onClick={() => setIsOpen(false)}
               aria-label="Close TechyBot assistant"
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 hover:text-white transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -333,16 +348,18 @@ export const TechyBotWidget: React.FC<TechyBotWidgetProps> = ({
             className="p-3 border-t border-white/10 flex items-center gap-2 bg-[#050409]"
           >
             <input
+              ref={inputRef}
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask event, venue, or Roll / Pass ID..."
-              className="flex-1 px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-xs font-mono text-white placeholder:text-slate-500 focus:border-fuchsia-500 outline-none"
+              aria-label="Ask TechyBot about events, venues, or pass ID"
+              className="flex-1 min-h-[44px] px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-xs font-mono text-white placeholder:text-slate-400 focus:border-fuchsia-500 outline-none"
             />
             <button
               type="submit"
               aria-label="Send message"
-              className="p-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white hover:opacity-95 transition-opacity"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white hover:opacity-95 transition-opacity"
             >
               <Send className="w-4 h-4" />
             </button>
@@ -353,11 +370,12 @@ export const TechyBotWidget: React.FC<TechyBotWidgetProps> = ({
           type="button"
           onClick={() => setIsOpen(true)}
           aria-label="Open TechyBot 24x7 Help Assistant"
-          className="px-4 py-3 rounded-full bg-gradient-to-r from-[#0e0a1a] to-[#1a0d2a] border border-fuchsia-500/50 hover:border-fuchsia-400 text-white shadow-glow-fuchsia flex items-center gap-2.5 text-xs font-mono font-bold transition-transform hover:scale-105"
+          className="min-h-[44px] px-3.5 sm:px-4 py-2.5 rounded-full bg-gradient-to-r from-[#0e0a1a] to-[#1a0d2a] border border-fuchsia-500/50 hover:border-fuchsia-400 text-white shadow-glow-fuchsia flex items-center gap-2 text-xs font-mono font-bold transition-transform hover:scale-105"
         >
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
           <Bot className="w-4 h-4 text-fuchsia-300" />
-          <span>TechyBot Help</span>
+          <span className="hidden xs:inline sm:inline">TechyBot</span>
+          <span className="hidden sm:inline">Help</span>
         </button>
       )}
     </div>

@@ -24,6 +24,9 @@ import {
   Users,
   ArrowUp,
   Compass,
+  Pause,
+  Play,
+  Rocket,
   Star,
   X
 } from 'lucide-react';
@@ -175,6 +178,7 @@ export const TechySheikhpuraPage: React.FC = () => {
   const [liveToast, setLiveToast] = useState<{ id: number; title: string; detail: string } | null>(null);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [isMarqueePaused, setIsMarqueePaused] = useState(false);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [activeTickerIndex, setActiveTickerIndex] = useState(0);
   const [showBackToTop, setShowBackToTop] = useState(false);
@@ -406,7 +410,11 @@ export const TechySheikhpuraPage: React.FC = () => {
 
       {/* Floating Live SSE Event Notification Toast */}
       {liveToast && (
-        <div className="fixed top-24 right-5 z-50 max-w-sm rounded-2xl bg-[#0b0a14]/95 backdrop-blur-xl border border-emerald-400/50 shadow-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-right-4">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-24 right-4 sm:right-5 z-50 max-w-sm rounded-2xl bg-[#0b0a14]/95 backdrop-blur-xl border border-emerald-400/50 shadow-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-right-4"
+        >
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping mt-1.5 shrink-0" />
           <div className="flex-1 min-w-0 text-xs font-mono">
             <strong className="text-emerald-300 block uppercase tracking-wide truncate">
@@ -418,15 +426,15 @@ export const TechySheikhpuraPage: React.FC = () => {
             type="button"
             onClick={() => setLiveToast(null)}
             aria-label="Dismiss live notification"
-            className="p-1 rounded-lg text-slate-400 hover:text-white transition-colors"
+            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {/* Floating Bottom-Right HUD Actions (Back to Top + Audio FX) */}
-      <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5">
+      <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex items-center gap-2 print:hidden">
         {showBackToTop && (
           <button
             type="button"
@@ -434,7 +442,7 @@ export const TechySheikhpuraPage: React.FC = () => {
               playClickSound();
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="p-3 rounded-2xl bg-black/75 border border-emerald-400/35 text-emerald-300 hover:text-white hover:border-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.2)] backdrop-blur-xl transition-all hover:scale-110"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-2xl bg-black/80 border border-emerald-400/35 text-emerald-300 hover:text-white hover:border-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.2)] backdrop-blur-xl transition-all hover:scale-105"
             title="Scroll back to top"
             aria-label="Scroll to top"
           >
@@ -449,9 +457,10 @@ export const TechySheikhpuraPage: React.FC = () => {
             setSoundEnabled(nextState);
             if (nextState) playClickSound(true);
           }}
-          className="p-3 rounded-2xl bg-black/75 border border-white/20 text-white hover:text-fuchsia-300 hover:border-fuchsia-400/50 shadow-xl backdrop-blur-xl transition-all hover:scale-110 flex items-center gap-2 text-xs font-mono"
+          className="min-h-[44px] min-w-[44px] px-3 rounded-2xl bg-black/80 border border-white/20 text-white hover:text-fuchsia-300 hover:border-fuchsia-400/50 shadow-xl backdrop-blur-xl transition-all hover:scale-105 flex items-center justify-center gap-2 text-xs font-mono"
           title="Toggle Audio Effects"
           aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
+          aria-pressed={soundEnabled}
         >
           {soundEnabled ? (
             <>
@@ -552,12 +561,12 @@ export const TechySheikhpuraPage: React.FC = () => {
             <CountdownTimer />
           </div>
 
-          {/* Action CTAs (Centered) */}
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-4 font-mono">
+          {/* Action CTAs (Centered with clear visual hierarchy) */}
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-3 font-mono">
             <a
               href="#events"
               onClick={() => playClickSound()}
-              className="px-8 py-4 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-purple-600 text-white font-black text-xs uppercase tracking-wider hover:opacity-95 shadow-glow-fuchsia flex items-center gap-2.5 transition-all hover:scale-105"
+              className="min-h-[44px] px-7 py-3.5 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-purple-600 text-white font-black text-xs uppercase tracking-wider hover:opacity-95 shadow-glow-fuchsia flex items-center gap-2.5 transition-all hover:scale-[1.03]"
             >
               <Sparkles className="w-4 h-4 animate-pulse" />
               <span>Explore 14+ Events</span>
@@ -566,16 +575,16 @@ export const TechySheikhpuraPage: React.FC = () => {
             <a
               href="#results"
               onClick={() => playClickSound()}
-              className="px-8 py-4 rounded-xl bg-black/60 hover:bg-black/90 text-white border border-emerald-500/40 hover:border-emerald-400 font-black text-xs uppercase tracking-wider transition-all hover:scale-105 flex items-center gap-2.5 backdrop-blur-md shadow-[0_0_20px_rgba(16,185,129,0.12)]"
+              className="min-h-[44px] px-6 py-3.5 rounded-xl bg-black/70 hover:bg-black/90 text-white border border-emerald-500/45 hover:border-emerald-400 font-bold text-xs uppercase tracking-wider transition-all hover:scale-[1.02] flex items-center gap-2 backdrop-blur-md shadow-[0_0_20px_rgba(16,185,129,0.12)]"
             >
               <Trophy className="w-4 h-4 text-amber-400" />
-              <span>Hall of Fame &amp; Winners</span>
+              <span>Hall of Fame</span>
             </a>
 
             <a
               href="#schedule"
               onClick={() => playClickSound()}
-              className="px-6 py-4 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 border border-emerald-500/30 hover:border-emerald-400 font-bold text-xs uppercase tracking-wider transition-colors flex items-center gap-2"
+              className="min-h-[44px] px-5 py-3.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 border border-white/15 hover:border-emerald-400 font-semibold text-xs uppercase tracking-wider transition-colors flex items-center gap-2"
             >
               <Clock className="w-4 h-4 text-emerald-400" />
               <span>Schedule</span>
@@ -588,7 +597,7 @@ export const TechySheikhpuraPage: React.FC = () => {
                 setCampusMapVenue(null);
                 setCampusMapOpen(true);
               }}
-              className="px-6 py-4 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 border border-fuchsia-500/35 hover:border-fuchsia-400 font-bold text-xs uppercase tracking-wider transition-colors flex items-center gap-2"
+              className="min-h-[44px] px-5 py-3.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 border border-fuchsia-500/35 hover:border-fuchsia-400 font-semibold text-xs uppercase tracking-wider transition-colors flex items-center gap-2"
             >
               <Compass className="w-4 h-4 text-fuchsia-400" />
               <span>Campus Map</span>
@@ -596,7 +605,7 @@ export const TechySheikhpuraPage: React.FC = () => {
           </div>
 
           {/* Live Activity Toast Banner (Centered) */}
-          <div className="pt-1">
+          <div className="pt-1" aria-live="polite">
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/60 border border-emerald-500/35 text-xs font-mono backdrop-blur-xl shadow-lg">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
               <span className="text-emerald-400 font-bold uppercase text-[10px]">FEST HIGHLIGHTS:</span>
@@ -632,7 +641,17 @@ export const TechySheikhpuraPage: React.FC = () => {
           ========================================================================= */}
       <div className="relative py-3.5 bg-[#050308] border-y border-white/10 overflow-hidden shadow-2xl">
         <div className="absolute inset-0 bg-gradient-to-r from-[#020003] via-transparent to-[#020003] z-10 pointer-events-none"></div>
-        <div className="flex whitespace-nowrap animate-marquee font-mono text-xs font-bold text-white/90 tracking-wider">
+        <button
+          type="button"
+          onClick={() => setIsMarqueePaused((prev) => !prev)}
+          aria-pressed={isMarqueePaused}
+          aria-label={isMarqueePaused ? 'Resume event highlights ticker' : 'Pause event highlights ticker'}
+          className="absolute right-3 top-1/2 -translate-y-1/2 z-20 px-2.5 py-1.5 rounded-lg bg-black/85 hover:bg-black border border-white/20 text-[10px] font-mono font-bold text-slate-200 hover:text-white inline-flex items-center gap-1 shadow-md"
+        >
+          {isMarqueePaused ? <Play className="w-3 h-3 text-emerald-400" /> : <Pause className="w-3 h-3 text-fuchsia-400" />}
+          <span className="hidden sm:inline">{isMarqueePaused ? 'Resume' : 'Pause'}</span>
+        </button>
+        <div className={`flex whitespace-nowrap animate-marquee font-mono text-xs font-bold text-white/90 tracking-wider ${isMarqueePaused ? 'is-paused' : ''}`}>
           {[0, 1].map((dupIdx) => (
             <div key={dupIdx} aria-hidden={dupIdx === 1} className="flex items-center shrink-0">
               <span className="mx-4 flex items-center gap-2">
@@ -783,12 +802,14 @@ export const TechySheikhpuraPage: React.FC = () => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search 14+ events by keyword (e.g. Hackathon, BGMI, Drone, Robot, CAD)..."
-            className="w-full pl-11 pr-4 py-3 rounded-xl bg-black/60 border border-white/20 text-white text-xs font-mono placeholder:text-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400/25 transition-all shadow-inner"
+            aria-label="Search fest events"
+            className="w-full min-h-[44px] pl-11 pr-16 py-3 rounded-xl bg-black/60 border border-white/20 text-white text-xs font-mono placeholder:text-slate-400 focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400/25 transition-all shadow-inner"
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 hover:text-white uppercase font-mono"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 text-[10px] text-slate-300 hover:text-white uppercase font-mono rounded-md bg-white/5"
             >
               Clear
             </button>
@@ -801,8 +822,9 @@ export const TechySheikhpuraPage: React.FC = () => {
             {eventCategories.map((cat) => (
               <button
                 key={cat}
+                type="button"
                 onClick={() => { playClickSound(); setSelectedCategory(cat); }}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all ${
+                className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all ${
                   selectedCategory === cat
                     ? 'bg-white text-black font-bold shadow-lg'
                     : 'bg-[#0b0b11] text-slate-300 hover:text-white border border-white/10 hover:border-emerald-500/30'
@@ -900,21 +922,34 @@ export const TechySheikhpuraPage: React.FC = () => {
                 {/* Action Buttons */}
                 <div className="p-6 pt-0 grid grid-cols-2 gap-3 font-mono text-xs">
                   <button
-                    onClick={() => { playClickSound(); setActiveEventForModal(ev); }}
-                    className="py-2.5 rounded-xl bg-white/5 hover:bg-white/10 hover:border-emerald-500/30 text-slate-200 font-semibold border border-white/10 transition-colors"
-                  >
-                    View Rules
-                  </button>
-                  <button
                     type="button"
-                    onClick={() => {
-                      playClickSound();
-                      setActiveEventForModal(ev);
-                    }}
-                    className="py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-bold uppercase tracking-wider hover:opacity-95 flex items-center justify-center gap-1.5"
+                    onClick={() => { playClickSound(); setActiveEventForModal(ev); }}
+                    className="min-h-[44px] py-2.5 rounded-xl bg-white/5 hover:bg-white/10 hover:border-emerald-500/30 text-slate-200 font-semibold border border-white/10 transition-colors"
                   >
-                    <span>Event Details</span>
+                    Rules &amp; Venue
                   </button>
+                  {ev.teamSize.toLowerCase().includes('individual') ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClickSound();
+                        handleOpenPass('all-events-pass', ev);
+                      }}
+                      className="min-h-[44px] py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-bold uppercase tracking-wider hover:opacity-95 flex items-center justify-center gap-1.5"
+                    >
+                      <Ticket className="w-3.5 h-3.5" />
+                      <span>Free Pass</span>
+                    </button>
+                  ) : (
+                    <Link
+                      to={`/team-register?event=${ev.id}`}
+                      onClick={() => playClickSound()}
+                      className="min-h-[44px] py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-bold uppercase tracking-wider hover:opacity-95 flex items-center justify-center gap-1.5"
+                    >
+                      <Users className="w-3.5 h-3.5" />
+                      <span>Register Squad</span>
+                    </Link>
+                  )}
                 </div>
               </div>
               );
@@ -930,8 +965,9 @@ export const TechySheikhpuraPage: React.FC = () => {
           ========================================================================= */}
       <section id="passes" className="scroll-mt-28 py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-10">
         <div className="text-center space-y-3 max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-xs font-bold uppercase tracking-wider">
-            ✨ 100% Free Entry • Zero Registration Fees
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-xs font-bold uppercase tracking-wider">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+            <span>100% Free Entry • Zero Registration Fees</span>
           </div>
           <h2 className="text-3xl sm:text-5xl font-black font-display text-white">
             Official Student Passes <span className="text-gradient-techverse">(Bilkul Free)</span>
@@ -977,16 +1013,19 @@ export const TechySheikhpuraPage: React.FC = () => {
             const badgeConfig =
               pass.id === 'esports-pass'
                 ? {
-                    label: '🎮 100% FREE • BGMI & FREE FIRE BATTLE PASS',
+                    label: '100% FREE • BGMI & FREE FIRE BATTLE PASS',
+                    icon: <Gamepad2 className="w-3.5 h-3.5 shrink-0" />,
                     gradient: 'from-pink-600 via-rose-600 to-fuchsia-600',
                   }
                 : pass.id === 'vip-innovator-pass'
                 ? {
-                    label: '🚀 100% FREE • SQUAD LEADER & VIP DELEGATE',
+                    label: '100% FREE • SQUAD LEADER & VIP DELEGATE',
+                    icon: <Rocket className="w-3.5 h-3.5 shrink-0" />,
                     gradient: 'from-purple-600 via-fuchsia-600 to-pink-600',
                   }
                 : {
-                    label: '⭐ 100% FREE • ALL-ACCESS STUDENT PASS',
+                    label: '100% FREE • ALL-ACCESS STUDENT PASS',
+                    icon: <Star className="w-3.5 h-3.5 shrink-0 fill-current" />,
                     gradient: 'from-fuchsia-600 via-pink-600 to-purple-600',
                   };
 
@@ -996,9 +1035,10 @@ export const TechySheikhpuraPage: React.FC = () => {
                 className="techverse-border-glow p-8 rounded-3xl relative flex flex-col justify-between space-y-8 transition-all duration-300 hover:-translate-y-2 bg-gradient-to-b from-[#14081c]/95 via-[#0d0615]/95 to-[#06020c]/95 border-2 border-fuchsia-500/50 hover:border-pink-400 shadow-[0_0_35px_rgba(217,70,239,0.18)] hover:shadow-[0_0_50px_rgba(217,70,239,0.35)] backdrop-blur-xl group"
               >
                 <span
-                  className={`absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-gradient-to-r ${badgeConfig.gradient} text-white font-mono font-black text-[10px] uppercase tracking-wider shadow-[0_0_20px_rgba(217,70,239,0.4)] whitespace-nowrap`}
+                  className={`absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-gradient-to-r ${badgeConfig.gradient} text-white font-mono font-black text-[10px] uppercase tracking-wider shadow-[0_0_20px_rgba(217,70,239,0.4)] whitespace-nowrap inline-flex items-center gap-1.5`}
                 >
-                  {badgeConfig.label}
+                  {badgeConfig.icon}
+                  <span>{badgeConfig.label}</span>
                 </span>
 
                 <div className="space-y-4">

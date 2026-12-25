@@ -21,7 +21,6 @@ export const TechyNavbar: React.FC<TechyNavbarProps> = ({ onOpenPassModal }) => 
   }, []);
 
   const navItems = [
-    { name: 'Home', href: '#hero' },
     { name: 'About', href: '#about' },
     { name: 'Events', href: '#events' },
     { name: 'Results', href: '#results' },
@@ -94,64 +93,69 @@ export const TechyNavbar: React.FC<TechyNavbarProps> = ({ onOpenPassModal }) => 
           </a>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-1 xl:gap-1.5 font-mono text-xs font-semibold">
+          <nav
+            aria-label="Primary section navigation"
+            className="hidden lg:flex items-center gap-0.5 xl:gap-1 font-mono text-[11px] xl:text-xs font-semibold min-w-0"
+          >
             {navItems.map((item) => (
               <a
                 key={item.name}
                 href={item.href}
-                className="relative px-3 xl:px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-fuchsia-500/10 border border-transparent hover:border-fuchsia-400/25 transition-all duration-200 group"
+                className="relative px-2 xl:px-3 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-fuchsia-500/10 border border-transparent hover:border-fuchsia-400/25 transition-all duration-200 whitespace-nowrap group"
               >
                 <span>{item.name}</span>
-                <span className="pointer-events-none absolute inset-x-3 bottom-1 h-[1.5px] scale-x-0 group-hover:scale-x-100 transition-transform duration-200 bg-gradient-to-r from-fuchsia-400 to-emerald-400 rounded-full" />
+                <span className="pointer-events-none absolute inset-x-2.5 bottom-1 h-[1.5px] scale-x-0 group-hover:scale-x-100 transition-transform duration-200 bg-gradient-to-r from-fuchsia-400 to-emerald-400 rounded-full" />
               </a>
             ))}
           </nav>
 
           {/* Right Action CTA Buttons */}
-          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
             <Link
               to="/team-register"
-              className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-fuchsia-500/30 hover:border-fuchsia-400 text-slate-200 hover:text-white font-semibold text-xs font-mono flex items-center gap-1.5 transition-all shadow-sm"
+              className="px-2.5 xl:px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-fuchsia-500/30 hover:border-fuchsia-400 text-slate-200 hover:text-white font-semibold text-xs font-mono flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap"
               title="Official Team Registration Portal"
             >
-              <Users className="w-3.5 h-3.5 text-fuchsia-400" />
-              <span>Team Register</span>
+              <Users className="w-3.5 h-3.5 text-fuchsia-400 shrink-0" />
+              <span className="hidden xl:inline">Team Register</span>
+              <span className="xl:hidden">Teams</span>
             </Link>
 
             <Link
               to="/verify"
-              className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-emerald-500/30 hover:border-emerald-400/60 text-slate-200 hover:text-white font-semibold text-xs font-mono flex items-center gap-1.5 transition-all shadow-[0_0_15px_rgba(16,185,129,0.08)]"
+              className="px-2.5 xl:px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-emerald-500/30 hover:border-emerald-400/60 text-slate-200 hover:text-white font-semibold text-xs font-mono flex items-center gap-1.5 transition-all shadow-[0_0_15px_rgba(16,185,129,0.08)] whitespace-nowrap"
               title="Verify Delegate Pass Certificate"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Verify Pass</span>
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="hidden xl:inline">Verify Pass</span>
+              <span className="xl:hidden">Verify</span>
             </Link>
 
             <Link
               to="/admin"
-              className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-300 hover:text-fuchsia-300 font-semibold text-xs font-mono flex items-center gap-1.5 transition-all shadow-sm"
+              className="px-2.5 xl:px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-300 hover:text-fuchsia-300 font-semibold text-xs font-mono flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap"
               title="Organizer Administration Console"
             >
-              <Lock className="w-3.5 h-3.5" />
+              <Lock className="w-3.5 h-3.5 shrink-0" />
               <span>Desk</span>
             </Link>
 
             <button
               type="button"
               onClick={onOpenPassModal}
-              className="px-4 xl:px-5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-purple-600 text-white font-bold text-xs font-mono uppercase tracking-wider hover:opacity-95 shadow-glow-fuchsia flex items-center gap-2 transition-all hover:scale-105"
+              className="px-3.5 xl:px-5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-purple-600 text-white font-bold text-xs font-mono uppercase tracking-wider hover:opacity-95 shadow-glow-fuchsia flex items-center gap-1.5 xl:gap-2 transition-all hover:scale-[1.03] whitespace-nowrap"
             >
-              <Ticket className="w-4 h-4" />
+              <Ticket className="w-4 h-4 shrink-0" />
               <span>Fest Passes</span>
             </button>
           </div>
 
-          {/* Mobile Menu Action & Toggle */}
+          {/* Mobile Menu Action & Toggle (44px+ minimum touch targets) */}
           <div className="flex items-center gap-2 lg:hidden">
             <button
               type="button"
               onClick={onOpenPassModal}
-              className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-bold text-xs font-mono uppercase tracking-wider"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-bold text-xs font-mono uppercase tracking-wider"
             >
               Passes
             </button>
@@ -160,7 +164,7 @@ export const TechyNavbar: React.FC<TechyNavbarProps> = ({ onOpenPassModal }) => 
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
-              className="p-2 text-slate-300 hover:text-white rounded-lg bg-white/5 border border-white/10"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-200 hover:text-white rounded-xl bg-white/5 border border-white/15"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -170,7 +174,7 @@ export const TechyNavbar: React.FC<TechyNavbarProps> = ({ onOpenPassModal }) => 
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-[#05020c]/98 backdrop-blur-2xl border-b border-fuchsia-500/25 px-5 py-6 space-y-3 font-mono text-xs transition-all duration-200">
+        <div className="lg:hidden bg-[#05020c]/98 backdrop-blur-2xl border-b border-fuchsia-500/25 px-5 py-6 space-y-2.5 font-mono text-xs transition-all duration-200 max-h-[82vh] overflow-y-auto">
           <div className="flex items-center gap-3 pb-3 border-b border-white/10">
             <TechyLogo size={36} glow={false} />
             <div>
@@ -179,21 +183,23 @@ export const TechyNavbar: React.FC<TechyNavbarProps> = ({ onOpenPassModal }) => 
             </div>
           </div>
 
-          {navItems.map((item) => (
-            <a
-              key={item.name}
-              href={item.href}
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-4 py-2.5 rounded-xl text-slate-200 hover:bg-white/10 hover:text-white transition-colors"
-            >
-              {item.name}
-            </a>
-          ))}
+          <div className="grid grid-cols-2 gap-2">
+            {navItems.map((item) => (
+              <a
+                key={item.name}
+                href={item.href}
+                onClick={() => setMobileMenuOpen(false)}
+                className="min-h-[44px] flex items-center px-3.5 py-2.5 rounded-xl text-slate-200 bg-white/[0.03] border border-white/10 hover:bg-white/10 hover:text-white transition-colors"
+              >
+                {item.name}
+              </a>
+            ))}
+          </div>
 
           <Link
             to="/team-register"
             onClick={() => setMobileMenuOpen(false)}
-            className="flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600/20 to-purple-600/20 border border-fuchsia-500/35 text-fuchsia-300 font-bold"
+            className="min-h-[44px] flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600/20 to-purple-600/20 border border-fuchsia-500/35 text-fuchsia-300 font-bold"
           >
             <Users className="w-4 h-4 text-fuchsia-400" />
             <span>Team Registration (Desk Open)</span>
@@ -203,7 +209,7 @@ export const TechyNavbar: React.FC<TechyNavbarProps> = ({ onOpenPassModal }) => 
             <Link
               to="/verify"
               onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/35 text-emerald-300 font-semibold"
+              className="min-h-[44px] flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/35 text-emerald-300 font-semibold"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>Verify Pass</span>
@@ -211,7 +217,7 @@ export const TechyNavbar: React.FC<TechyNavbarProps> = ({ onOpenPassModal }) => 
             <Link
               to="/admin"
               onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-fuchsia-300 font-semibold"
+              className="min-h-[44px] flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-fuchsia-300 font-semibold"
             >
               <Lock className="w-3.5 h-3.5" />
               <span>Organizer Desk</span>
@@ -225,7 +231,7 @@ export const TechyNavbar: React.FC<TechyNavbarProps> = ({ onOpenPassModal }) => 
                 setMobileMenuOpen(false);
                 onOpenPassModal();
               }}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-bold uppercase tracking-wider text-center shadow-glow-fuchsia"
+              className="min-h-[44px] w-full py-3 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-bold uppercase tracking-wider text-center shadow-glow-fuchsia"
             >
               View Fest Passes
             </button>

@@ -14,8 +14,22 @@
 
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 7.5rem;
     background-color: #020003;
     color-scheme: dark;
+  }
+
+  :focus-visible {
+    outline: 2px solid #e879f9;
+    outline-offset: 2px;
+  }
+
+  a,
+  button,
+  [role='button'],
+  select,
+  summary {
+    cursor: pointer;
   }
 
   body {
@@ -235,7 +249,8 @@
   width: max-content;
   animation: marquee 30s linear infinite;
 }
-.animate-marquee:hover {
+.animate-marquee:hover,
+.animate-marquee.is-paused {
   animation-play-state: paused;
 }
 
@@ -244,8 +259,10 @@
     scroll-behavior: auto;
   }
   .techverse-border-glow::before,
-  .animate-marquee {
-    animation: none;
+  .animate-marquee,
+  .animate-ping,
+  .animate-pulse {
+    animation: none !important;
   }
   .holo-card::after {
     display: none;

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CalendarPlus,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { FestEvent } from '../../data/techySheikhpuraData';
 import { buildGoogleCalendarUrl, downloadEventIcs } from '../../utils/calendarIcs';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 interface EventDetailModalProps {
   event: FestEvent | null;
@@ -26,14 +27,8 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   onRegister,
   onOpenCampusMap,
 }) => {
-  useEffect(() => {
-    if (!event) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [event, onClose]);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogA11y(Boolean(event), dialogRef, onClose);
 
   if (!event) return null;
 
@@ -46,7 +41,9 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="relative max-w-2xl w-full bg-[#0b0b11] border border-fuchsia-500/40 rounded-3xl overflow-hidden shadow-2xl flex flex-col"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="relative max-w-2xl w-full bg-[#0b0b11] border border-fuchsia-500/40 rounded-3xl overflow-hidden shadow-2xl flex flex-col focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Banner with Image */}
@@ -67,7 +64,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close event details"
-            className="absolute top-4 right-4 p-2 rounded-full bg-black/70 border border-white/15 text-white hover:bg-black/95 hover:border-fuchsia-400/50 transition-colors"
+            className="absolute top-3.5 right-3.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-black/75 border border-white/20 text-white hover:bg-black/95 hover:border-fuchsia-400/50 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>

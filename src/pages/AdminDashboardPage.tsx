@@ -1553,27 +1553,27 @@ export const AdminDashboardPage: React.FC = () => {
                     autoComplete="current-password"
                     value={pinInput}
                     onChange={(e) => setPinInput(e.target.value)}
-                    placeholder="Enter Organizer PIN"
-                    className="w-full px-4 py-3 rounded-xl bg-[#030107] border border-white/20 text-white font-mono text-center tracking-widest text-base focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30 focus:outline-none transition-all placeholder:tracking-normal placeholder:text-sm placeholder:text-slate-500"
+                    placeholder="Enter Organizer or Coordinator PIN"
+                    className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#030107] border border-white/20 text-white font-mono text-center tracking-widest text-base focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30 focus:outline-none transition-all placeholder:tracking-normal placeholder:text-sm placeholder:text-slate-400"
                   />
-                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 </div>
                 <p className="text-[11px] font-mono text-slate-400 mt-2 px-1 text-center">
-                  Restricted access for authorized GEC Sheikhpura fest convenors only.
+                  Restricted access for authorized GEC Sheikhpura fest convenors &amp; event coordinators.
                 </p>
               </div>
 
               <button
                 type="submit"
                 disabled={authLoading}
-                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-purple-600 text-white font-bold text-xs font-mono uppercase tracking-wider hover:opacity-95 shadow-glow-fuchsia flex items-center justify-center gap-2 transition-all hover:scale-[1.02] active:scale-95 disabled:opacity-60 cursor-pointer"
+                className="w-full min-h-[48px] py-3.5 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-purple-600 text-white font-bold text-xs font-mono uppercase tracking-wider hover:opacity-95 shadow-glow-fuchsia flex items-center justify-center gap-2 transition-all hover:scale-[1.02] active:scale-95 disabled:opacity-60 cursor-pointer"
               >
                 {authLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
                 <span>Unlock Organizer Console</span>
               </button>
             </form>
 
-            <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[10px] font-mono text-slate-500">
+            <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[10px] font-mono text-slate-400">
               <span>SQLite Engine</span>
               <span>•</span>
               <span>HMAC-SHA256</span>
@@ -2344,15 +2344,15 @@ export const AdminDashboardPage: React.FC = () => {
                             Resolution Note: {inq.adminNote}
                           </p>
                         )}
-                        <p className="text-[11px] font-mono text-slate-500">
-                          From <span className="text-slate-300">{inq.name}</span> ({inq.email}){inq.rollNo ? ` • Roll: ${inq.rollNo}` : ''}
+                        <p className="text-[11px] font-mono text-slate-400">
+                          From <span className="text-slate-200">{inq.name}</span> ({inq.email}){inq.rollNo ? ` • Roll: ${inq.rollNo}` : ''}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={() => void handleToggleInquiry(inq.id, inq.status)}
-                          className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-mono font-bold text-white transition-all active:scale-95"
+                          className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-mono font-bold text-white transition-all active:scale-95"
                         >
                           {inq.status === 'open' ? 'Mark Resolved' : 'Reopen'}
                         </button>
@@ -2360,7 +2360,7 @@ export const AdminDashboardPage: React.FC = () => {
                           type="button"
                           onClick={() => void handleDeleteInquiry(inq.id)}
                           aria-label={`Delete inquiry ${inq.id}`}
-                          className="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 border border-transparent hover:border-rose-500/30 transition-all"
+                          className="min-h-[40px] min-w-[40px] flex items-center justify-center p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 border border-transparent hover:border-rose-500/30 transition-all"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -2389,7 +2389,7 @@ export const AdminDashboardPage: React.FC = () => {
                     value={evTitle}
                     onChange={(e) => setEvTitle(e.target.value)}
                     placeholder="Event Title (e.g. AI Agents Sprint)"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#080512] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-1 focus:ring-fuchsia-400/30 focus:outline-none placeholder:text-slate-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#080512] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-1 focus:ring-fuchsia-400/30 focus:outline-none placeholder:text-slate-400"
                   />
                   <input
                     type="text"
@@ -2397,7 +2397,7 @@ export const AdminDashboardPage: React.FC = () => {
                     value={evTagline}
                     onChange={(e) => setEvTagline(e.target.value)}
                     placeholder="Short Tagline"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#080512] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-1 focus:ring-fuchsia-400/30 focus:outline-none placeholder:text-slate-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#080512] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-1 focus:ring-fuchsia-400/30 focus:outline-none placeholder:text-slate-400"
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <select

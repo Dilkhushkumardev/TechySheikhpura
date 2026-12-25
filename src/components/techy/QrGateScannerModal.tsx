@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { RegistrationRecord, TeamRegistrationRecord } from '../../services/api';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 interface QrGateScannerModalProps {
   isOpen: boolean;
@@ -55,11 +56,14 @@ export const QrGateScannerModal: React.FC<QrGateScannerModalProps> = ({
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [scannedId, setScannedId] = useState('');
   const [manualInput, setManualInput] = useState('');
   const [processingCheckIn, setProcessingCheckIn] = useState(false);
+
+  useDialogA11y(isOpen, dialogRef, onClose);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -169,7 +173,9 @@ export const QrGateScannerModal: React.FC<QrGateScannerModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="max-w-lg w-full rounded-3xl bg-[#090613] border border-fuchsia-500/45 shadow-[0_0_50px_rgba(217,70,239,0.22)] overflow-hidden"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="max-w-lg w-full rounded-3xl bg-[#090613] border border-fuchsia-500/45 shadow-[0_0_50px_rgba(217,70,239,0.22)] overflow-hidden focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-5 border-b border-white/10 flex items-center justify-between">
@@ -191,7 +197,7 @@ export const QrGateScannerModal: React.FC<QrGateScannerModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close scanner"
-            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 hover:text-white transition-colors"
           >
             <X className="w-4 h-4" />
           </button>

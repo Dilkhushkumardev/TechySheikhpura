@@ -100,7 +100,7 @@ export const NotFoundPage: React.FC = () => {
           </Link>
         </div>
 
-        <div className="pt-2 text-[11px] font-mono text-slate-500">
+        <div className="pt-2 text-[11px] font-mono text-slate-400">
           Government Engineering College, Sheikhpura • Techy Sheikhpura '26
         </div>
       </div>

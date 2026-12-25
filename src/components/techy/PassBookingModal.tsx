@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import { X, CheckCircle, Ticket, ShieldCheck, Printer, RotateCcw, Loader2, ExternalLink } from 'lucide-react';
@@ -11,6 +11,7 @@ import {
 } from '../../services/api';
 import { DelegateQrSvg } from './DelegateQrSvg';
 import { FEST_BRANCH_OPTIONS, FEST_YEAR_OPTIONS } from '../../utils/teamHelpers';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 interface PassBookingModalProps {
   isOpen: boolean;
@@ -58,18 +59,10 @@ export const PassBookingModal: React.FC<PassBookingModalProps> = ({
   const [duplicateRegId, setDuplicateRegId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmedPass, setConfirmedPass] = useState<BookedPassData | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   const passId = overridePassId ?? selectedPassId;
-
-  // Escape key dismissal
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  useDialogA11y(isOpen, dialogRef, onClose);
 
   if (!isOpen) return null;
 
@@ -217,7 +210,9 @@ export const PassBookingModal: React.FC<PassBookingModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="relative max-w-xl w-full bg-[#0b0b11] border border-fuchsia-500/40 rounded-3xl overflow-hidden shadow-2xl flex flex-col"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="relative max-w-xl w-full bg-[#0b0b11] border border-fuchsia-500/40 rounded-3xl overflow-hidden shadow-2xl flex flex-col focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -240,7 +235,7 @@ export const PassBookingModal: React.FC<PassBookingModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close pass booking modal"
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300 hover:text-white rounded-xl hover:bg-white/10 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>

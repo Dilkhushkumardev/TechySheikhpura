@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Compass, ExternalLink, MapPin, Navigation, Sparkles, X } from 'lucide-react';
 import { FEST_EVENTS, FEST_INFO, type FestEvent } from '../../data/techySheikhpuraData';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 interface CampusZone {
   id: string;
@@ -134,18 +135,12 @@ export const CampusVenueModal: React.FC<CampusVenueModalProps> = ({
       ? zoneOverride.zoneId
       : matchZoneByVenue(initialVenue);
 
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogA11y(isOpen, dialogRef, onClose);
+
   const setSelectedZoneId = (zoneId: string) => {
     setZoneOverride({ forVenue: initialVenue, zoneId });
   };
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -163,7 +158,9 @@ export const CampusVenueModal: React.FC<CampusVenueModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="relative max-w-4xl w-full bg-[#09080f] border border-fuchsia-500/40 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="relative max-w-4xl w-full bg-[#09080f] border border-fuchsia-500/40 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh] focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-6 py-4 border-b border-white/10 bg-[#0d0a16] flex items-center justify-between gap-4">
@@ -180,7 +177,7 @@ export const CampusVenueModal: React.FC<CampusVenueModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close campus map"
-            className="p-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/15 text-white transition-colors"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 border border-white/15 text-white transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
