@@ -341,6 +341,7 @@ export const VerifyPassPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#020003] text-slate-100 px-4 sm:px-6 lg:px-8 py-10 relative overflow-hidden">
+      <div className="fixed inset-0 cyber-grid-bg opacity-65 pointer-events-none print:hidden" />
       <div className="fixed inset-0 pointer-events-none print:hidden">
         <div className="absolute top-0 left-1/4 w-[420px] h-[420px] rounded-full bg-fuchsia-600/10 blur-[140px]" />
         <div className="absolute bottom-0 right-1/4 w-[360px] h-[360px] rounded-full bg-purple-600/10 blur-[140px]" />
@@ -782,15 +783,15 @@ export const VerifyPassPage: React.FC = () => {
         )}
 
         {/* 5-Star Event Feedback & Review Form */}
-        <section className="p-6 sm:p-8 rounded-3xl bg-[#09080f]/95 border border-white/15 shadow-2xl space-y-5 print:hidden">
+        <section className="glass-card p-6 sm:p-8 rounded-3xl bg-gradient-to-b from-[#11081c]/92 via-[#090611]/95 to-[#05030a]/95 border border-fuchsia-500/35 shadow-2xl space-y-5 print:hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
             <div>
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-amber-300 font-bold mb-1">
-                <MessageSquarePlus className="w-3.5 h-3.5" />
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-fuchsia-300 font-bold mb-1">
+                <MessageSquarePlus className="w-3.5 h-3.5 text-fuchsia-400" />
                 <span>Student Event Feedback &amp; Ratings</span>
               </div>
               <h2 className="text-xl sm:text-2xl font-black font-display text-white">
-                Rate Your TechySheikhpura Experience
+                Rate Your <span className="text-gradient-techverse">TechySheikhpura</span> Experience
               </h2>
             </div>
             {(() => {
@@ -816,10 +817,10 @@ export const VerifyPassPage: React.FC = () => {
                 <select
                   value={fbEventId}
                   onChange={(e) => setFbEventOverride(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-xs font-mono text-white focus:border-fuchsia-500 outline-none"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#080512] border border-white/15 text-xs font-mono text-white focus:border-fuchsia-400 focus:ring-1 focus:ring-fuchsia-400/30 outline-none"
                 >
                   {eventsCatalog.map((ev) => (
-                    <option key={ev.id} value={ev.id} className="bg-[#0b0a12]">
+                    <option key={ev.id} value={ev.id} className="bg-[#0b0b11]">
                       {ev.title}
                     </option>
                   ))}
@@ -835,7 +836,7 @@ export const VerifyPassPage: React.FC = () => {
                   value={fbName}
                   onChange={(e) => setFbNameOverride(e.target.value)}
                   placeholder="Your full name"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-xs font-mono text-white focus:border-fuchsia-500 outline-none"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#080512] border border-white/15 text-xs font-mono text-white placeholder:text-slate-400 focus:border-fuchsia-400 focus:ring-1 focus:ring-fuchsia-400/30 outline-none"
                 />
               </div>
               <div>
@@ -847,7 +848,7 @@ export const VerifyPassPage: React.FC = () => {
                   value={fbRollNo}
                   onChange={(e) => setFbRollOverride(e.target.value)}
                   placeholder="e.g. 230101"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-xs font-mono text-white focus:border-fuchsia-500 outline-none"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#080512] border border-white/15 text-xs font-mono text-white placeholder:text-slate-400 focus:border-fuchsia-400 focus:ring-1 focus:ring-fuchsia-400/30 outline-none"
                 />
               </div>
             </div>
@@ -888,7 +889,7 @@ export const VerifyPassPage: React.FC = () => {
                 value={fbReview}
                 onChange={(e) => setFbReview(e.target.value)}
                 placeholder="How was the event coordination, lab/ground venue, judging, and pass verification?"
-                className="w-full px-4 py-3 rounded-xl bg-black/50 border border-white/15 text-xs font-mono text-white focus:border-fuchsia-500 outline-none resize-none"
+                className="w-full px-4 py-3 rounded-xl bg-[#080512] border border-white/15 text-xs font-mono text-white placeholder:text-slate-400 focus:border-fuchsia-400 focus:ring-1 focus:ring-fuchsia-400/30 outline-none resize-none"
               />
             </div>
 
@@ -907,9 +908,9 @@ export const VerifyPassPage: React.FC = () => {
             <button
               type="submit"
               disabled={fbSubmitting}
-              className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-fuchsia-600 hover:opacity-95 text-xs font-mono font-bold text-white uppercase tracking-wider inline-flex items-center gap-2 shadow-lg transition-all disabled:opacity-60"
+              className="min-h-[44px] px-6 py-3 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-purple-600 hover:opacity-95 text-xs font-mono font-bold text-white uppercase tracking-wider inline-flex items-center gap-2 shadow-glow-fuchsia transition-all disabled:opacity-60"
             >
-              {fbSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Star className="w-4 h-4 fill-white" />}
+              {fbSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Star className="w-4 h-4 fill-amber-300 text-amber-300" />}
               <span>Submit 5-Star Feedback</span>
             </button>
           </form>

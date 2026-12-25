@@ -73,7 +73,8 @@ export const FestScoreboardSection: React.FC<FestScoreboardSectionProps> = ({ en
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-3xl bg-[#09080f]/95 border border-white/10 shadow-2xl">
+      <div className="holo-card glass-card overflow-x-auto rounded-3xl bg-gradient-to-b from-[#11081c]/90 via-[#090611]/95 to-[#05030a]/95 border border-fuchsia-500/30 shadow-2xl">
+        <div className="h-[1.5px] bg-gradient-to-r from-transparent via-fuchsia-400/75 to-transparent pointer-events-none" />
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-white/10 text-[11px] font-mono uppercase text-slate-400 bg-white/[0.02]">

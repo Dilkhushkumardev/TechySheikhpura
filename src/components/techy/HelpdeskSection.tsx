@@ -526,7 +526,7 @@ export const HelpdeskSection: React.FC<HelpdeskSectionProps> = ({
                           value={teamName}
                           onChange={(e) => setTeamName(e.target.value)}
                           placeholder="e.g. CyberKnights, Squad Alpha"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#090812] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30 focus:outline-none font-mono text-xs transition-all placeholder:text-slate-500"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#090812] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30 focus:outline-none font-mono text-xs transition-all placeholder:text-slate-400"
                         />
                       </div>
                     </div>
@@ -544,7 +544,7 @@ export const HelpdeskSection: React.FC<HelpdeskSectionProps> = ({
                           value={leaderName}
                           onChange={(e) => setLeaderName(e.target.value)}
                           placeholder="Leader's Full Name"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#090812] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30 focus:outline-none text-xs transition-all placeholder:text-slate-500"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#090812] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30 focus:outline-none text-xs transition-all placeholder:text-slate-400"
                         />
                       </div>
 
@@ -559,7 +559,7 @@ export const HelpdeskSection: React.FC<HelpdeskSectionProps> = ({
                           value={leaderRoll}
                           onChange={(e) => setLeaderRoll(e.target.value)}
                           placeholder="e.g. 23105147042"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#090812] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30 focus:outline-none font-mono text-xs transition-all placeholder:text-slate-500"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#090812] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30 focus:outline-none font-mono text-xs transition-all placeholder:text-slate-400"
                         />
                       </div>
                     </div>
@@ -577,7 +577,7 @@ export const HelpdeskSection: React.FC<HelpdeskSectionProps> = ({
                           value={leaderEmail}
                           onChange={(e) => setLeaderEmail(e.target.value)}
                           placeholder="leader@gecsheikhpura.ac.in"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#090812] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30 focus:outline-none font-mono text-xs transition-all placeholder:text-slate-500"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#090812] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30 focus:outline-none font-mono text-xs transition-all placeholder:text-slate-400"
                         />
                       </div>
 
@@ -592,7 +592,7 @@ export const HelpdeskSection: React.FC<HelpdeskSectionProps> = ({
                           value={leaderPhone}
                           onChange={(e) => setLeaderPhone(e.target.value)}
                           placeholder="10-digit mobile number"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#090812] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30 focus:outline-none font-mono text-xs transition-all placeholder:text-slate-500"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#090812] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30 focus:outline-none font-mono text-xs transition-all placeholder:text-slate-400"
                         />
                       </div>
                     </div>
@@ -628,7 +628,7 @@ export const HelpdeskSection: React.FC<HelpdeskSectionProps> = ({
                           value={member2Name}
                           onChange={(e) => setMember2Name(e.target.value)}
                           placeholder="e.g. Priya Kumari"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#090812] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30 focus:outline-none text-xs transition-all placeholder:text-slate-500"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#090812] border border-white/15 text-white focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30 focus:outline-none text-xs transition-all placeholder:text-slate-400"
                         />
                       </div>
 

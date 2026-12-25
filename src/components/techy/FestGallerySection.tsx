@@ -75,7 +75,7 @@ export const FestGallerySection: React.FC<FestGallerySectionProps> = ({ photos }
             key={photo.id}
             type="button"
             onClick={() => setSelectedPhoto(photo)}
-            className="group relative text-left rounded-3xl overflow-hidden bg-[#0b0a12] border border-white/10 hover:border-fuchsia-400/50 transition-all shadow-xl"
+            className="holo-card glass-card group relative text-left rounded-3xl overflow-hidden bg-gradient-to-b from-[#11081c]/90 via-[#090611]/95 to-[#05030a]/95 border border-white/10 hover:border-fuchsia-400/55 transition-all shadow-2xl"
           >
             <div className="relative h-56 overflow-hidden">
               <img
@@ -118,7 +118,7 @@ export const FestGallerySection: React.FC<FestGallerySectionProps> = ({ photos }
           <div
             ref={lightboxRef}
             tabIndex={-1}
-            className="max-w-4xl w-full rounded-3xl overflow-hidden bg-[#0a0811] border border-fuchsia-500/40 shadow-2xl focus:outline-none"
+            className="max-w-4xl w-full rounded-3xl overflow-hidden bg-[#0b0b11] border border-fuchsia-500/40 shadow-2xl focus:outline-none"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative max-h-[70vh] overflow-hidden bg-black">

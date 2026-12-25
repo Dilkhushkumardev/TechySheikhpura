@@ -1897,7 +1897,7 @@ export const AdminDashboardPage: React.FC = () => {
                         value={regSearch}
                         onChange={(e) => setRegSearch(e.target.value)}
                         placeholder="Search RegID, student, roll no, branch..."
-                        className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#090613] border border-white/15 text-xs text-white font-mono focus:border-fuchsia-400 focus:ring-1 focus:ring-fuchsia-400/30 focus:outline-none placeholder:text-slate-500"
+                        className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#090613] border border-white/15 text-xs text-white font-mono focus:border-fuchsia-400 focus:ring-1 focus:ring-fuchsia-400/30 focus:outline-none placeholder:text-slate-400"
                       />
                     </div>
                     <select
@@ -2025,7 +2025,7 @@ export const AdminDashboardPage: React.FC = () => {
                             </td>
                             <td className="p-3.5 text-slate-300">
                               <span className="block max-w-[190px] truncate">{reg.branch}</span>
-                              <span className="text-slate-500 text-[11px]">{reg.year}</span>
+                              <span className="text-slate-400 text-[11px]">{reg.year}</span>
                             </td>
                             <td className="p-3.5">
                               <span className="text-white block font-semibold">{reg.passName} (₹{reg.price})</span>
@@ -2037,7 +2037,7 @@ export const AdminDashboardPage: React.FC = () => {
                             </td>
                             <td className="p-3.5 text-slate-300">
                               <span className="block">{reg.phone}</span>
-                              <span className="text-slate-500 text-[11px]">{reg.email}</span>
+                              <span className="text-slate-400 text-[11px]">{reg.email}</span>
                             </td>
                             <td className="p-3.5">
                               <button
@@ -2083,7 +2083,7 @@ export const AdminDashboardPage: React.FC = () => {
                         value={teamSearch}
                         onChange={(e) => setTeamSearch(e.target.value)}
                         placeholder="Search Team, Leader, Roll, Event, Member..."
-                        className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#090613] border border-white/15 text-xs text-white font-mono focus:border-fuchsia-400 focus:ring-1 focus:ring-fuchsia-400/30 focus:outline-none placeholder:text-slate-500"
+                        className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#090613] border border-white/15 text-xs text-white font-mono focus:border-fuchsia-400 focus:ring-1 focus:ring-fuchsia-400/30 focus:outline-none placeholder:text-slate-400"
                       />
                     </div>
                     <select
@@ -2222,7 +2222,7 @@ export const AdminDashboardPage: React.FC = () => {
                             <td className="p-3.5">
                               <strong className="text-white block font-sans">{team.leaderName}</strong>
                               <span className="text-slate-400 text-[11px] block">{team.leaderRoll} • {team.branch}</span>
-                              <span className="text-slate-500 text-[10px] block font-mono">{team.leaderPhone} • {team.leaderEmail}</span>
+                              <span className="text-slate-400 text-[10px] block font-mono">{team.leaderPhone} • {team.leaderEmail}</span>
                             </td>
                             <td className="p-3.5 text-slate-300 max-w-xs">
                               <div className="flex flex-wrap gap-1">

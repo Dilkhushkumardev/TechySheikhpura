@@ -160,10 +160,10 @@ export const CampusVenueModal: React.FC<CampusVenueModalProps> = ({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="relative max-w-4xl w-full bg-[#09080f] border border-fuchsia-500/40 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh] focus:outline-none"
+        className="relative max-w-4xl w-full bg-[#0b0b11] border border-fuchsia-500/40 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh] focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-4 border-b border-white/10 bg-[#0d0a16] flex items-center justify-between gap-4">
+        <div className="px-6 py-4 border-b border-white/10 bg-gradient-to-r from-[#050308] via-[#0b0b11] to-[#050308] flex items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-300">
               <Compass className="w-3.5 h-3.5" />

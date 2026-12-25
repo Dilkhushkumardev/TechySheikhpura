@@ -236,10 +236,10 @@ export const TechyBotWidget: React.FC<TechyBotWidgetProps> = ({
         <div
           role="dialog"
           aria-label="TechyBot Fest Help Assistant"
-          className="w-[calc(100vw-2rem)] sm:w-96 rounded-3xl bg-[#09080f]/95 backdrop-blur-2xl border border-fuchsia-500/45 shadow-2xl overflow-hidden flex flex-col max-h-[78vh]"
+          className="w-[calc(100vw-2rem)] sm:w-96 rounded-3xl bg-[#0b0b11]/95 backdrop-blur-2xl border border-fuchsia-500/40 shadow-2xl overflow-hidden flex flex-col max-h-[78vh]"
         >
           {/* Header */}
-          <div className="px-4 py-3 bg-gradient-to-r from-fuchsia-600/25 via-purple-600/20 to-emerald-500/15 border-b border-white/10 flex items-center justify-between">
+          <div className="px-4 py-3 bg-gradient-to-r from-[#14081e] via-[#0b0b11] to-[#080512] border-b border-white/10 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="p-2 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-300">
                 <Bot className="w-4 h-4" />
@@ -274,7 +274,7 @@ export const TechyBotWidget: React.FC<TechyBotWidgetProps> = ({
                 <div
                   className={`max-w-[88%] px-3.5 py-2.5 rounded-2xl whitespace-pre-line leading-relaxed ${
                     msg.sender === 'user'
-                      ? 'bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white'
+                      ? 'bg-gradient-to-r from-fuchsia-600 via-pink-600 to-purple-600 text-white'
                       : 'bg-white/[0.06] border border-white/10 text-slate-200'
                   }`}
                 >
@@ -345,7 +345,7 @@ export const TechyBotWidget: React.FC<TechyBotWidgetProps> = ({
               e.preventDefault();
               void handleQuery(input);
             }}
-            className="p-3 border-t border-white/10 flex items-center gap-2 bg-[#050409]"
+            className="p-3 border-t border-white/10 flex items-center gap-2 bg-[#050308]"
           >
             <input
               ref={inputRef}
@@ -354,12 +354,12 @@ export const TechyBotWidget: React.FC<TechyBotWidgetProps> = ({
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask event, venue, or Roll / Pass ID..."
               aria-label="Ask TechyBot about events, venues, or pass ID"
-              className="flex-1 min-h-[44px] px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-xs font-mono text-white placeholder:text-slate-400 focus:border-fuchsia-500 outline-none"
+              className="flex-1 min-h-[44px] px-3 py-2 rounded-xl bg-[#080512] border border-white/15 text-xs font-mono text-white placeholder:text-slate-400 focus:border-fuchsia-400 focus:ring-1 focus:ring-fuchsia-400/30 outline-none"
             />
             <button
               type="submit"
               aria-label="Send message"
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white hover:opacity-95 transition-opacity"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-purple-600 text-white hover:opacity-95 shadow-glow-fuchsia transition-opacity"
             >
               <Send className="w-4 h-4" />
             </button>
@@ -370,7 +370,7 @@ export const TechyBotWidget: React.FC<TechyBotWidgetProps> = ({
           type="button"
           onClick={() => setIsOpen(true)}
           aria-label="Open TechyBot 24x7 Help Assistant"
-          className="min-h-[44px] px-3.5 sm:px-4 py-2.5 rounded-full bg-gradient-to-r from-[#0e0a1a] to-[#1a0d2a] border border-fuchsia-500/50 hover:border-fuchsia-400 text-white shadow-glow-fuchsia flex items-center gap-2 text-xs font-mono font-bold transition-transform hover:scale-105"
+          className="min-h-[44px] px-3.5 sm:px-4 py-2.5 rounded-full bg-gradient-to-r from-[#14081c] via-[#0d0615] to-[#080512] border border-fuchsia-500/50 hover:border-pink-400 text-white shadow-glow-fuchsia flex items-center gap-2 text-xs font-mono font-bold transition-transform hover:scale-105"
         >
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
           <Bot className="w-4 h-4 text-fuchsia-300" />

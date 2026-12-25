@@ -1,233 +1,112 @@
-# Design System Master File
+# Design System Master File — TechySheikhpura '26
 
-> **LOGIC:** When building a specific page, first check `design-system/pages/[page-name].md`.
-> If that file exists, its rules **override** this Master file.
-> If not, strictly follow the rules below.
+> **SOURCE OF TRUTH:** Aligned with the live **TechySheikhpura '26** repository theme (`tailwind.config.js`, `src/index.css`, and `index.html`) for Government Engineering College, Sheikhpura.
+> Check `design-system/techysheikhpura-26/pages/[page-name].md` first if a page-specific override exists; otherwise strictly follow these tokens and component rules.
 
 ---
 
-**Project:** TechySheikhpura 26
-**Generated:** 2026-12-25 10:36:57
-**Category:** Cybersecurity Platform
-**Design Dials:** Variance 7/10 (Balanced / Modern) | Motion 6/10 (Standard) | Density 6/10 (Standard)
+**Project:** TechySheikhpura '26 (`GEC Sheikhpura`)
+**Theme Aesthetic:** TechVerse Cyber Void Dark UI (`Fuchsia / Pink / Purple / Emerald Glassmorphism`)
+**Entry Policy:** 100% Free Entry (`₹0`) across all events, passes, and squad registrations
 
 ---
 
 ## Global Rules
 
-### Color Palette
+### Color Palette (Repo Exact Tokens)
 
-| Role | Hex | CSS Variable |
-|------|-----|--------------|
-| Primary | `#00FF41` | `--color-primary` |
-| On Primary | `#0F172A` | `--color-on-primary` |
-| Secondary | `#0D0D0D` | `--color-secondary` |
-| On Secondary | `#FFFFFF` | `--color-on-secondary` |
-| Accent/CTA | `#FF3333` | `--color-accent` |
-| On Accent/CTA | `#000000` | `--color-on-accent` |
-| Background | `#000000` | `--color-background` |
-| Foreground | `#E0E0E0` | `--color-foreground` |
-| Card | `#0C130E` | `--color-card` |
-| Card Foreground | `#E0E0E0` | `--color-card-foreground` |
-| Muted | `#181818` | `--color-muted` |
-| Muted Foreground | `#94A3B8` | `--color-muted-foreground` |
-| Border | `#1F1F1F` | `--color-border` |
-| Destructive | `#EF4444` | `--color-destructive` |
-| On Destructive | `#000000` | `--color-on-destructive` |
-| Ring | `#00FF41` | `--color-ring` |
+| Role | Hex / Value | Token / Tailwind |
+|------|-------------|------------------|
+| Void Background | `#020003` | `--bg-primary` / `bg-background` |
+| Deep Surface | `#050308` / `#080512` | `bg-navy-900` / `bg-navy-850` (inputs & headers) |
+| Card Glass | `#0b0b11` | `--bg-card` / `.glass-card` |
+| Card Elevations | `linear-gradient(155deg, rgba(17,13,27,0.86), rgba(9,8,15,0.88))` | `.glass-card` |
+| Primary Glow (Fuchsia) | `#e879f9` / `#d45d8c` | `--accent-fuchsia` / `techverse-fuchsia` |
+| Signature Pink | `#ff8cb8` | `--accent-pink` / `techverse-pink` |
+| Accent Purple / Violet | `#a855f7` / `#e293e0` | `--accent-purple` / `techverse-purple` |
+| Secondary Accent (Emerald) | `#34d399` | `--accent-emerald` / `emerald-400` |
+| HUD Cyan | `#00f0ff` | `techverse-cyan` |
+| Gold (Winners / Results) | `#fbbf24` / `#f59e0b` | `amber-400` / `amber-500` |
+| Foreground Text | `#f1f5f9` / `#cbd5e1` | `slate-100` / `slate-300` |
+| Muted Text (WCAG AA) | `#94a3b8` | `slate-400` |
+| Border Default | `rgba(255, 255, 255, 0.12)` | `border-white/10` / `border-white/15` |
+| Border Hover / Active | `rgba(232, 121, 249, 0.48)` | `border-fuchsia-500/45` |
+| Focus Ring | `#e879f9` | `:focus-visible` (`2px solid #e879f9`) |
 
-**Color Notes:** Matrix green + alert red
+---
 
-### Typography
+### Typography (Repo Exact Google Fonts Stack)
 
-- **Heading Font:** Share Tech Mono
-- **Body Font:** Fira Code
-- **Mood:** tech, futuristic, hud, sci-fi, data, monospaced, precise
-- **Google Fonts:** [Share Tech Mono + Fira Code](https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap)
+- **Hero & Display (`h1, h2`):** `Oxanium` (`font-display`)
+- **Section & Card Headings (`h3–h6`):** `Space Grotesk` (`font-heading`)
+- **UI Body & Forms:** `Plus Jakarta Sans` (`font-sans`)
+- **Telemetry, Badges, Code & Mono Nav:** `JetBrains Mono` (`font-mono`)
+- **Banner / Footer Credits:** `Barlow Condensed` (`font-condensed`)
 
-**CSS Import:**
-```css
-@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap');
+**Google Fonts Import (`index.html`):**
+```html
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;600;700;800&family=Oxanium:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
 ```
 
-### Spacing Variables
+---
 
-*Density: 6/10 — Standard*
+### Architectural Surfaces & Utilities (`src/index.css`)
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--space-xs` | `4px` / `0.25rem` | Tight gaps |
-| `--space-sm` | `8px` / `0.5rem` | Icon gaps, inline spacing |
-| `--space-md` | `16px` / `1rem` | Standard padding |
-| `--space-lg` | `24px` / `1.5rem` | Section padding |
-| `--space-xl` | `32px` / `2rem` | Large gaps |
-| `--space-2xl` | `48px` / `3rem` | Section margins |
-| `--space-3xl` | `64px` / `4rem` | Hero padding |
-
-### Shadow Depths
-
-| Level | Value | Usage |
-|-------|-------|-------|
-| `--shadow-sm` | `0 1px 2px rgba(0,0,0,0.05)` | Subtle lift |
-| `--shadow-md` | `0 4px 6px rgba(0,0,0,0.1)` | Cards, buttons |
-| `--shadow-lg` | `0 10px 15px rgba(0,0,0,0.1)` | Modals, dropdowns |
-| `--shadow-xl` | `0 20px 25px rgba(0,0,0,0.15)` | Hero images, featured cards |
+- `.cyber-grid-bg`: Subtle 56px × 56px architectural blueprint grid (`rgba(217, 70, 239, 0.055)` & `rgba(168, 85, 247, 0.05)`).
+- `.cyber-section-divider`: 1px glowing gradient separator with centered rotated fuchsia diamond node.
+- `.glass-card`: Frosted obsidian gradient (`backdrop-filter: blur(20px)`), hover lift `-3px`, fuchsia border + emerald glow shadow.
+- `.holo-card`: Diagonal holographic glass sheen sweep on hover.
+- `.hud-corners`: Tech HUD top-left fuchsia + bottom-right emerald corner brackets.
+- `.techverse-border-glow`: Animated multi-stop gradient border (`#e879f9 -> #a855f7 -> #34d399 -> #ec4899`).
+- `.text-gradient-techverse`: Signature heading gradient (`#ffffff -> #ff8cb8 -> #e293e0 -> #c084fc`).
 
 ---
 
 ## Component Specs
 
-### Buttons
+### Buttons & Touch Targets
 
-```css
-/* Primary Button */
-.btn-primary {
-  background: #FF3333;
-  color: white;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-weight: 600;
-  transition: all 200ms ease;
-  cursor: pointer;
-}
-
-.btn-primary:hover {
-  opacity: 0.9;
-  transform: translateY(-1px);
-}
-
-/* Secondary Button */
-.btn-secondary {
-  background: transparent;
-  color: #00FF41;
-  border: 2px solid #00FF41;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-weight: 600;
-  transition: all 200ms ease;
-  cursor: pointer;
-}
-```
+- **Primary CTA:** Fuchsia-Pink-Purple gradient (`bg-gradient-to-r from-fuchsia-600 via-pink-600 to-purple-600`) + `shadow-glow-fuchsia`, white bold monospace uppercase label, minimum height `44px`.
+- **Secondary CTA:** Emerald dark glass (`bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300`), minimum height `44px`.
+- **Ghost / Utility Button:** Dark surface (`bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200`).
+- **Gold Winner Upgrade CTA:** Amber-Gold gradient (`from-amber-500 to-yellow-600 text-black`) reserved exclusively for winner distinction cards & Gold Certificates.
 
 ### Cards
 
-```css
-.card {
-  background: #000000;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: var(--shadow-md);
-  transition: all 200ms ease;
-  cursor: pointer;
-}
+- Default Card Container: Rounded `rounded-3xl` (or `rounded-2xl` in Admin console), surface `bg-[#0b0b11]/85` + `.glass-card`, crisp `border-white/10 hover:border-fuchsia-400/55`, internal padding `20px–32px`.
+- Admin Ops Cards: Dark cyber violet gradient (`from-[#0e071c] via-[#080512] to-[#05030b]`) + category border tint (`fuchsia-500/35`, `emerald-500/35`, `amber-500/35`).
 
-.card:hover {
-  box-shadow: var(--shadow-lg);
-  transform: translateY(-2px);
-}
-```
+### Inputs & Forms
 
-### Inputs
+- Surface: Dark obsidian (`bg-[#080512]` / `bg-[#030107]`), border `border-white/15`, rounded `rounded-xl`, `min-h-[44px]`.
+- Placeholders: `placeholder:text-slate-400` (`>= 4.5:1` contrast on `#080512` dark input background).
+- Focus State: `focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-500/30` plus global `:focus-visible`.
 
-```css
-.input {
-  padding: 12px 16px;
-  border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  font-size: 16px;
-  transition: border-color 200ms ease;
-}
+### Modals & Dialogs (`useDialogA11y`)
 
-.input:focus {
-  border-color: #00FF41;
-  outline: none;
-  box-shadow: 0 0 0 3px #00FF4120;
-}
-```
-
-### Modals
-
-```css
-.modal-overlay {
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
-}
-
-.modal {
-  background: white;
-  border-radius: 16px;
-  padding: 32px;
-  box-shadow: var(--shadow-xl);
-  max-width: 500px;
-  width: 90%;
-}
-```
-
----
-
-## Style Guidelines
-
-**Style:** Cyberpunk UI
-
-**Keywords:** Neon, dark mode, terminal, HUD, sci-fi, glitch, dystopian, futuristic, matrix, tech noir
-
-**Best For:** Gaming platforms, tech products, crypto apps, sci-fi applications, developer tools, entertainment
-
-**Key Effects:** Neon glow (text-shadow), glitch animations (skew/offset), scanlines (::before overlay), terminal fonts
-
-### Page Pattern
-
-**Pattern Name:** Real-Time / Operations Landing
-
-- **Conversion Strategy:** Offer a demo or sandbox and show trust signals. Label telemetry as live only when backed by a current source, with update time and stale state. Provide pause/hide or update-frequency controls for tickers and previews, stop offscreen/hidden work, support keyboard controls, and render a static final snapshot under reduced motion.
-- **CTA Placement:** Primary CTA in nav + After metrics
-- **Section Order:** Hero (product + live preview or status) > Key metrics/indicators > How it works > CTA (Start trial / Contact)
-
----
-
-## Motion
-
-**Stagger List** (Standard) — Trigger: load or scroll | Duration: 300-450ms | Easing: `back.out(1.4)`
-
-```js
-gsap.from('.grid-item', { opacity: 0, scale: 0.92, y: 16, duration: 0.4, stagger: { each: 0.06, from: 'start', grid: 'auto' }, ease: 'back.out(1.4)' });
-```
-
-**Framework notes:** grid: 'auto' lets GSAP infer rows/columns from a CSS grid layout for a natural wave stagger; Use matchMedia('(prefers-reduced-motion: reduce)') to skip non-essential motion and render the final state immediately
-
-- ✅ Combine with from: 'center' for a bento-grid layout to draw the eye inward first
-- ❌ Don't use back.out on dense data tables; the overshoot reads as sloppy on informational UI
-- ⚡ Group DOM writes; avoid interleaving layout reads (getBoundingClientRect) between staggered tweens
+- Scrim Backdrop: `fixed inset-0 z-50 bg-black/85 backdrop-blur-xl`.
+- Modal Surface: `bg-[#0b0b11]` (or `#09080f`), `border border-fuchsia-500/40 rounded-3xl shadow-2xl`.
+- Accessibility: Focus trap (`Tab` / `Shift+Tab`), initial focus, body scroll lock, `Escape` dismissal, restore focus on close, and `min-h-[44px] min-w-[44px]` close (`X`) button.
 
 ---
 
 ## Anti-Patterns (Do NOT Use)
 
-- ❌ Light mode
-- ❌ Poor data viz
-
-### Additional Forbidden Patterns
-
-- ❌ **Emojis as icons** — Use SVG icons (Heroicons, Lucide, Simple Icons)
-- ❌ **Missing cursor:pointer** — All clickable elements must have cursor:pointer
-- ❌ **Layout-shifting hovers** — Avoid scale transforms that shift layout
-- ❌ **Low contrast text** — Maintain 4.5:1 minimum contrast ratio
-- ❌ **Instant state changes** — Always use transitions (150-300ms)
-- ❌ **Invisible focus states** — Focus states must be visible for a11y
+- ❌ **Light backgrounds or white modals** inside TechySheikhpura dark UI (`#020003` dark-only theme)
+- ❌ **Raw Matrix `#00FF41` / `#FF3333` clash** that overrides the signature Pink/Fuchsia/Emerald TechVerse palette
+- ❌ **Low-contrast muted text** (`slate-500` or darker on `#0b0b11` — keep muted copy at `slate-400` `#94a3b8` or brighter)
+- ❌ **Emojis as structural UI icons** — always use crisp vector SVG icons from `lucide-react`
+- ❌ **Sub-44px mobile interactive controls** or overlapping bottom floating action buttons (`TechyBot` bottom-left, Audio/Top bottom-right)
+- ❌ **Removed focus outlines** without a visible `:focus-visible` indicator
+- ❌ **Non-pausable tickers/animations** or ignoring `prefers-reduced-motion`
 
 ---
 
 ## Pre-Delivery Checklist
 
-Before delivering any UI code, verify:
-
-- [ ] No emojis used as icons (use SVG instead)
-- [ ] All icons from consistent icon set (Heroicons/Lucide)
-- [ ] `cursor-pointer` on all clickable elements
-- [ ] Hover states with smooth transitions (150-300ms)
-- [ ] Light mode: text contrast 4.5:1 minimum
-- [ ] Focus states visible for keyboard navigation
-- [ ] `prefers-reduced-motion` respected
-- [ ] Responsive: 375px, 768px, 1024px, 1440px
-- [ ] No content hidden behind fixed navbars
-- [ ] No horizontal scroll on mobile
+- [x] Repo TechVerse dark palette (`#020003`, `#0b0b11`, `#ff8cb8`, `#e879f9`, `#a855f7`, `#34d399`) synchronized across all pages & `MASTER.md`
+- [x] Lucide vector icons used consistently (no structural UI emojis)
+- [x] `scroll-padding-top: 7.5rem`, `:focus-visible` rings, and `useDialogA11y` focus traps active on all dialogs
+- [x] `prefers-reduced-motion` respected + Marquee Pause/Resume control available
+- [x] Mobile `375px` touch targets `>= 44px` and bottom FABs non-overlapping
+- [x] Verified via `npx oxlint`, `npx tsc -b`, `npx vite build`, `npm test`, and GitHub Actions CI + Pages deploy
