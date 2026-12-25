@@ -16,7 +16,7 @@
 ### Color Palette (Repo Exact Tokens)
 
 | Role | Hex / Value | Token / Tailwind |
-|------|-------------|------------------|
+| ---- | ----------- | ---------------- |
 | Void Background | `#020003` | `--bg-primary` / `bg-background` |
 | Deep Surface | `#050308` / `#080512` | `bg-navy-900` / `bg-navy-850` (inputs & headers) |
 | Card Glass | `#0b0b11` | `--bg-card` / `.glass-card` |
@@ -44,6 +44,7 @@
 - **Banner / Footer Credits:** `Barlow Condensed` (`font-condensed`)
 
 **Google Fonts Import (`index.html`):**
+
 ```html
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;600;700;800&family=Oxanium:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
 ```
